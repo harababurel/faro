@@ -178,7 +178,7 @@ fn main() -> anyhow::Result<()> {
             serve_demo(args, allowlist, &store, tz, detected, startup, linear).await
         } else {
             tracing::info!("starting the Signal backend");
-            let (backend, events) = signal::start(paths.data_dir()).await?;
+            let (backend, events) = signal::start(paths.data_dir(), allowlist.clone()).await?;
             if let Some(list) = allowlist {
                 let (backend, events) = guard::guard(backend, events, list);
                 Box::pin(serve(

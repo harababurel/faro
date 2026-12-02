@@ -9,11 +9,16 @@
 //! when a message arrives in it. faro only reads the storage service, never
 //! writes it.
 
+use std::future::Future;
+use std::pin::Pin;
+
 use faro_core::domain::ServiceId;
-use presage::libsignal_service::StorageService;
 use presage::libsignal_service::master_key::StorageServiceKey;
 use presage::libsignal_service::proto::manifest_record::identifier::Type;
-use presage::libsignal_service::proto::{ContactRecord, storage_record};
+use presage::libsignal_service::proto::{
+    ContactRecord, GroupV2Record, StorageRecord, storage_record,
+};
+use presage::libsignal_service::{StorageService, StorageServiceError};
 use presage::store::StateStore as _;
 use uuid::Uuid;
 
@@ -33,13 +38,18 @@ pub(crate) struct StoredContact {
     /// Phone number in E.164 form.
     pub phone: Option<String>,
     pub profile_key: Option<[u8; 32]>,
+    /// Accepted, unblocked, unhidden, registered contact: eligible to seed
+    /// `presage`'s contact list on a fresh link when the phone sends an empty
+    /// legacy contact sync.
+    pub active: bool,
 }
 
 /// What the storage service holds that faro uses.
 #[derive(Debug, Default)]
 pub(crate) struct Stored {
     pub contacts: Vec<(ServiceId, StoredContact)>,
-    /// Master keys of the groups the account is in (blocked ones left out).
+    /// Master keys of active groups (blocked, archived, and unaccepted request
+    /// groups left out).
     pub groups: Vec<[u8; 32]>,
 }
 
@@ -66,28 +76,44 @@ pub(crate) async fn read(linked: &Linked) -> Result<Stored, String> {
     let record_ikm = (!manifest.record_ikm.is_empty()).then_some(manifest.record_ikm.as_slice());
     let mut stored = Stored::default();
     for batch in keys.chunks(READ_BATCH) {
-        let records = storage
-            .read_items(batch.to_vec(), record_ikm)
-            .await
-            .map_err(|e| e.to_string())?;
+        let records = read_batch(&storage, batch, record_ikm).await?;
         for record in records {
-            match record.record {
-                Some(storage_record::Record::Contact(contact)) => {
-                    stored.contacts.extend(from_record(&contact));
-                }
-                Some(storage_record::Record::GroupV2(group)) if !group.blocked => {
-                    stored
-                        .groups
-                        .extend(<[u8; 32]>::try_from(group.master_key.as_slice()).ok());
-                }
-                _ => {}
+            if let Some(storage_record::Record::Contact(contact)) = record.record {
+                stored.contacts.extend(from_record(&contact));
+            } else if let Some(storage_record::Record::GroupV2(group)) = record.record {
+                stored.groups.extend(group_from_record(&group));
             }
         }
     }
     Ok(stored)
 }
 
-/// One record as faro needs it. `None` for people without an ACI.
+/// Read a slice of storage keys, isolating and skipping any single corrupt or
+/// undecryptable blob instead of failing the whole sync.
+fn read_batch<'a>(
+    storage: &'a StorageService,
+    batch: &'a [Vec<u8>],
+    record_ikm: Option<&'a [u8]>,
+) -> Pin<Box<dyn Future<Output = Result<Vec<StorageRecord>, String>> + 'a>> {
+    Box::pin(async move {
+        match storage.read_items(batch.to_vec(), record_ikm).await {
+            Ok(records) => Ok(records),
+            Err(StorageServiceError::Invalid) => {
+                if batch.len() <= 1 {
+                    tracing::warn!("skipping undecryptable item in Signal's storage");
+                    return Ok(Vec::new());
+                }
+                let (left, right) = batch.split_at(batch.len() / 2);
+                let mut out = read_batch(storage, left, record_ikm).await?;
+                out.extend(read_batch(storage, right, record_ikm).await?);
+                Ok(out)
+            }
+            Err(StorageServiceError::Service(error)) => Err(error.to_string()),
+        }
+    })
+}
+
+/// One contact record as faro needs it. `None` for people without an ACI.
 pub(crate) fn from_record(record: &ContactRecord) -> Option<(ServiceId, StoredContact)> {
     let uuid = Uuid::from_slice(&record.aci_binary)
         .ok()
@@ -98,15 +124,28 @@ pub(crate) fn from_record(record: &ContactRecord) -> Option<(ServiceId, StoredCo
         .and_then(|n| join(&n.given, &n.family));
     let system = join(&record.system_given_name, &record.system_family_name)
         .or_else(|| join(&record.system_nickname, ""));
+    let name = nickname.or(system);
+    let active = !record.blocked
+        && !record.hidden
+        && record.unregistered_at_timestamp == 0
+        && (record.whitelisted || name.is_some());
     Some((
         ServiceId::Aci(uuid),
         StoredContact {
-            name: nickname.or(system),
+            name,
             profile_name: join(&record.given_name, &record.family_name),
             phone: Some(record.e164.trim().to_owned()).filter(|p| !p.is_empty()),
             profile_key: <[u8; 32]>::try_from(record.profile_key.as_slice()).ok(),
+            active,
         },
     ))
+}
+
+/// Active, accepted, unblocked, unarchived group master key (`D176`, `D179`).
+pub(crate) fn group_from_record(group: &GroupV2Record) -> Option<[u8; 32]> {
+    (!group.blocked && group.whitelisted && !group.archived)
+        .then(|| <[u8; 32]>::try_from(group.master_key.as_slice()).ok())
+        .flatten()
 }
 
 /// "Given Family", leaving out empty parts.
@@ -146,10 +185,12 @@ mod tests {
         let (id, found) = from_record(&both).unwrap();
         assert_eq!(id, ServiceId::Aci(ID));
         assert_eq!(found.name.as_deref(), Some("Kev"));
+        assert!(found.active);
 
         both.nickname = None;
         let (_, found) = from_record(&both).unwrap();
         assert_eq!(found.name.as_deref(), Some("Kevin Malone"));
+        assert!(found.active);
     }
 
     #[test]
@@ -164,6 +205,12 @@ mod tests {
         assert_eq!(found.profile_name.as_deref(), Some("Oscar Martinez"));
         assert_eq!(found.phone.as_deref(), Some("+15555550123"));
         assert_eq!(found.profile_key, Some([9; 32]));
+        assert!(!found.active, "unwhitelisted non-contact stays inactive");
+
+        full.whitelisted = true;
+        assert!(from_record(&full).unwrap().1.active);
+        full.blocked = true;
+        assert!(!from_record(&full).unwrap().1.active);
     }
 
     #[test]
@@ -182,6 +229,39 @@ mod tests {
         assert_eq!(
             from_record(&binary).map(|(id, _)| id),
             Some(ServiceId::Aci(ID))
+        );
+    }
+
+    #[test]
+    fn only_accepted_unblocked_unarchived_groups_are_imported() {
+        let base = GroupV2Record {
+            master_key: vec![4; 32],
+            whitelisted: true,
+            ..GroupV2Record::default()
+        };
+        assert_eq!(group_from_record(&base), Some([4; 32]));
+
+        assert_eq!(
+            group_from_record(&GroupV2Record {
+                whitelisted: false,
+                ..base.clone()
+            }),
+            None,
+            "unaccepted group invite (D176)"
+        );
+        assert_eq!(
+            group_from_record(&GroupV2Record {
+                blocked: true,
+                ..base.clone()
+            }),
+            None
+        );
+        assert_eq!(
+            group_from_record(&GroupV2Record {
+                archived: true,
+                ..base
+            }),
+            None
         );
     }
 }

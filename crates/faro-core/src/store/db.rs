@@ -217,9 +217,9 @@ impl Db {
                 "INSERT INTO recipients (service_id, contact_name, profile_name, phone)
                  VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT (service_id) DO UPDATE SET
-                     contact_name = excluded.contact_name,
+                     contact_name = coalesce(excluded.contact_name, recipients.contact_name),
                      profile_name = coalesce(excluded.profile_name, recipients.profile_name),
-                     phone = excluded.phone",
+                     phone = coalesce(excluded.phone, recipients.phone)",
             )
             .bind(contact.service_id.to_string())
             .bind(contact.name.as_deref())

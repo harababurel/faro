@@ -1297,16 +1297,21 @@ fn track_last_message(state: &mut State, conversation: ConversationId, event: &B
 }
 
 /// A contact arrived or changed. The backend announces people before it has
-/// their profile, so a missing profile name keeps the one already known, as
-/// the store does.
+/// their profile or address-book entry, so missing fields keep what is already
+/// known, matching the store's `coalesce`.
 fn on_contact_updated(state: &mut State, contact: &faro_core::domain::Contact) {
     let id = ConversationId::Direct(contact.service_id);
     let mut contact = contact.clone();
-    if contact.profile_name.is_none() {
-        contact.profile_name = state
-            .contacts
-            .get(&contact.service_id)
-            .and_then(|known| known.profile_name.clone());
+    if let Some(known) = state.contacts.get(&contact.service_id) {
+        if contact.name.is_none() {
+            contact.name.clone_from(&known.name);
+        }
+        if contact.profile_name.is_none() {
+            contact.profile_name.clone_from(&known.profile_name);
+        }
+        if contact.phone.is_none() {
+            contact.phone.clone_from(&known.phone);
+        }
     }
     let title = contact.display_name().map(str::to_owned);
     let phone = contact.phone.clone();
@@ -1315,11 +1320,12 @@ fn on_contact_updated(state: &mut State, contact: &faro_core::domain::Contact) {
     // standalone, as the store lists them after a restart.
     let new = !state.conversations.iter().any(|c| c.id == id);
     if let Some(summary) = summary_entry(state, id) {
-        // A title with no name behind it came from the store: keep it.
         if title.is_some() {
             summary.title = title;
         }
-        summary.phone = phone;
+        if phone.is_some() {
+            summary.phone = phone;
+        }
     }
     if new {
         sort_conversations(&mut state.conversations);

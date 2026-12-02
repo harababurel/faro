@@ -417,8 +417,15 @@ fn a_contact_update_without_a_name_keeps_the_known_one() {
     );
     assert_eq!(state.person_name(ALICE), known);
     assert_eq!(state.conversation_title(alice()), known);
+    assert!(!state.is_unknown_peer(ALICE));
+    assert!(
+        state
+            .summary(alice())
+            .and_then(|s| s.phone.as_ref())
+            .is_some()
+    );
 
-    // A name known only from the store (the chat's title) survives too.
+    // A name and phone known only from the store survive too.
     state.contacts.remove(&ALICE);
     let nameless = faro_core::domain::Contact {
         service_id: ALICE,
@@ -431,6 +438,12 @@ fn a_contact_update_without_a_name_keeps_the_known_one() {
         AppEvent::Backend(BackendEvent::ContactUpdated(nameless)),
     );
     assert_eq!(state.person_name(ALICE), known);
+    assert!(
+        state
+            .summary(alice())
+            .and_then(|s| s.phone.as_ref())
+            .is_some()
+    );
 }
 
 #[test]
