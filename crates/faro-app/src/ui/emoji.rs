@@ -34,6 +34,15 @@
 //! mode those become a near equivalent (✌ → ☮), and flags become their letters
 //! (🇷🇴 → RO): mosh keeps the two halves of a flag in separate cells and can
 //! redraw one without the other.
+//!
+//! Indic consonant conjuncts joined across a virama under UAX #29 rule `GB9c`
+//! (`च्छा`, `स्ते`, `म्मी`) have their consonant widths summed by `unicode-width`
+//! and `tmux` (`च्छा` = 3 cells, `स्ते` = 2), while `kitty` merges the joined
+//! consonants into one cell (`च्छा` = 2 cells, `स्ते` = 1) even when `tmux`
+//! streams the row to it. In terminal modes (`Full` and `Compatible`),
+//! [`display`] and [`finish`] place a zero-width non-joiner (`U+200C`) after
+//! the linker (`च्‌छा`, `स्‌ते`), keeping the explicit halant readable while
+//! making `faro`, `tmux`, `kitty`, and `mosh` agree on every cell.
 
 use std::borrow::Cow;
 use std::cell::Cell as ModeCell;
@@ -167,9 +176,12 @@ fn needs_rewrite(g: &str, mode: EmojiMode) -> bool {
             // Emoji presentation is asked for explicitly in both: a browser
             // draws ✌ as a wide colour emoji whatever its width says.
             EmojiMode::Exact => missing_presentation(g),
-            EmojiMode::Full => unjoined_skin_tone(g) || missing_presentation(g),
+            EmojiMode::Full => {
+                unjoined_skin_tone(g) || missing_presentation(g) || has_indic_conjunct(g)
+            }
             EmojiMode::Compatible => {
                 unjoined_skin_tone(g)
+                    || has_indic_conjunct(g)
                     || !width_agrees(g)
                     || is_joined(g)
                     || flag_letters(g).is_some()
@@ -210,7 +222,85 @@ fn wants_vs16(c: char, joined: bool) -> bool {
 }
 
 fn is_joined(g: &str) -> bool {
-    g.chars().count() > 1 && g.contains('\u{200D}')
+    g.chars().count() > 1 && g.contains('\u{200D}') && !g.chars().any(is_indic_linker)
+}
+
+/// Unicode `Indic_Conjunct_Break = Linker` viramas whose joined consonants
+/// `unicode-width` and `tmux` count separately while `kitty` merges into one
+/// cell (Khmer `U+17D2` coeng already measures 0-width in `unicode-width`).
+fn is_indic_linker(c: char) -> bool {
+    matches!(
+        c,
+        '\u{094D}'
+            | '\u{09CD}'
+            | '\u{0ACD}'
+            | '\u{0B4D}'
+            | '\u{0C4D}'
+            | '\u{0D4D}'
+            | '\u{1039}'
+            | '\u{1A60}'
+            | '\u{1B44}'
+            | '\u{1BAB}'
+            | '\u{A9C0}'
+            | '\u{AAF6}'
+            | '\u{10A3F}'
+            | '\u{11133}'
+            | '\u{113D0}'
+            | '\u{1193E}'
+            | '\u{11A47}'
+            | '\u{11A99}'
+            | '\u{11F42}'
+    )
+}
+
+/// Whether `c` stays in the same extended grapheme after `U+200C` (`Extend`,
+/// `ZWJ`, or `SpacingMark`), which is false for an `InCB = Consonant` joined
+/// only by UAX #29 rule `GB9c`.
+fn attaches_after_zwnj(c: char) -> bool {
+    let mut probe = String::with_capacity(7);
+    probe.push('\u{200C}');
+    probe.push(c);
+    probe.graphemes(true).nth(1).is_none()
+}
+
+/// Whether `g` joins two base consonants across an Indic linker under `GB9c`.
+fn has_indic_conjunct(g: &str) -> bool {
+    if !g.chars().any(is_indic_linker) {
+        return false;
+    }
+    let mut legacy = g.graphemes(false).peekable();
+    while let Some(part) = legacy.next() {
+        if part.chars().any(is_indic_linker)
+            && legacy
+                .peek()
+                .and_then(|next| next.chars().next())
+                .is_some_and(|c| !attaches_after_zwnj(c))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Break `GB9c` consonant joins inside `g` with `U+200C` so `kitty`, `tmux`,
+/// and `unicode-width` measure each syllable alike.
+fn split_indic_conjunct(g: &str) -> String {
+    let mut out = String::with_capacity(g.len() + 3);
+    let mut legacy = g.graphemes(false).peekable();
+    while let Some(part) = legacy.next() {
+        if part.chars().any(is_indic_linker)
+            && legacy
+                .peek()
+                .and_then(|next| next.chars().next())
+                .is_some_and(|c| !attaches_after_zwnj(c))
+        {
+            out.push_str(part.trim_end_matches('\u{200D}'));
+            out.push('\u{200C}');
+        } else {
+            out.push_str(part);
+        }
+    }
+    out
 }
 
 /// An emoji that needs VS16 (see [`wants_vs16`]) not followed by one.
@@ -374,6 +464,18 @@ fn rewrite(g: &str, mode: EmojiMode) -> String {
         && let Some(letters) = flag_letters(g)
     {
         return letters;
+    }
+    if mode != EmojiMode::Exact && has_indic_conjunct(g) {
+        return split_indic_conjunct(g)
+            .graphemes(true)
+            .map(|part| {
+                if needs_rewrite(part, mode) {
+                    Cow::Owned(rewrite(part, mode))
+                } else {
+                    Cow::Borrowed(part)
+                }
+            })
+            .collect();
     }
     if mode == EmojiMode::Exact {
         // Only loose joiners or modifiers at the ends, or a missing VS16.
@@ -781,5 +883,45 @@ mod tests {
         );
         assert_eq!(buffer[(0, 0)].diff_option, unit);
         assert_eq!(buffer[(2, 0)].diff_option, CellDiffOption::Skip);
+    }
+
+    #[test]
+    fn indic_conjuncts_split_across_linkers_in_terminal_modes() {
+        let hindi = "बहुत अच्छा, बेटा! नमस्ते मम्मी पार्टी ध्यान क्ष क्\u{200D}ष";
+        let shown = display(hindi);
+        assert_eq!(
+            shown,
+            "बहुत अच्\u{200C}छा, बेटा! नमस्\u{200C}ते मम्\u{200C}मी पार्\u{200C}टी ध्\u{200C}यान क्\u{200C}ष क्\u{200C}ष"
+        );
+        assert_eq!(
+            shown.graphemes(true).map(str::width).sum::<usize>(),
+            hindi.graphemes(true).map(str::width).sum::<usize>()
+        );
+        for g in shown.graphemes(true) {
+            assert!(g.width() <= 2, "{g:?} is wider than 2 cells");
+            assert!(!needs_rewrite(g, EmojiMode::Full), "{g:?}");
+            assert!(!needs_rewrite(g, EmojiMode::Compatible), "{g:?}");
+            assert!(width_agrees(g), "{g:?}");
+        }
+        compatible(|| {
+            assert_eq!(display("अच्छा नमस्ते"), "अच्\u{200C}छा नमस्\u{200C}ते");
+        });
+        // Non-conjunct vowel signs stay untouched, and browser Exact mode
+        // keeps native OpenType conjuncts intact.
+        assert_eq!(display("ये बात किसी को मत बताना"), "ये बात किसी को मत बताना");
+        set_mode(EmojiMode::Exact);
+        assert_eq!(display(hindi), hindi);
+        set_mode(EmojiMode::Full);
+    }
+
+    #[test]
+    fn finish_splits_unsanitised_indic_conjuncts_in_place() {
+        let mut buffer = Buffer::empty(Rect::new(0, 0, 6, 1));
+        buffer.set_string(0, 0, "अच्छा!", Style::new());
+        assert_eq!(finish(&mut buffer), 1);
+        assert_eq!(buffer[(0, 0)].symbol(), "अ");
+        assert_eq!(buffer[(1, 0)].symbol(), "च्\u{200C}");
+        assert_eq!(buffer[(2, 0)].symbol(), "छा");
+        assert_eq!(buffer[(4, 0)].symbol(), "!");
     }
 }
