@@ -210,8 +210,11 @@ pub async fn load(data_dir: &Path) -> anyhow::Result<faro_presage::Linked> {
 }
 
 /// Start the backend on the linked account.
-pub async fn start(data_dir: &Path) -> anyhow::Result<(PresageBackend, BackendEvents)> {
-    Ok(faro_presage::start(load(data_dir).await?))
+pub async fn start(
+    data_dir: &Path,
+    allowlist: Option<Allowlist>,
+) -> anyhow::Result<(PresageBackend, BackendEvents)> {
+    Ok(faro_presage::start(load(data_dir).await?, allowlist))
 }
 
 #[expect(

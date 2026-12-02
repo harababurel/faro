@@ -1559,6 +1559,9 @@ impl State {
         }
         match id {
             ConversationId::Direct(peer) => {
+                if peer == self.me {
+                    return "Note to self".to_owned();
+                }
                 if let Some(phone) = summary.and_then(|s| s.phone.as_ref()) {
                     return phone.expose().to_owned();
                 }

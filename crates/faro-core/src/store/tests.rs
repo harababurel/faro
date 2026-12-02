@@ -82,6 +82,7 @@ engines! {
     system_events_persist_coalesce_calls_and_skip_unreads,
     message_requests_blocking_and_conversation_deletion,
     inline_long_text_replaces_body_and_removes_signal_plain_attachment,
+    nameless_contact_updates_preserve_known_name_profile_and_phone,
 }
 
 async fn each_summary_carries_its_newest_message(kind: Kind) {
@@ -1635,4 +1636,32 @@ async fn inline_long_text_replaces_body_and_removes_signal_plain_attachment(kind
     assert_eq!(loaded[0].body.as_ref(), Some(&full));
     assert_eq!(loaded[0].attachments.len(), 1);
     assert_eq!(loaded[0].attachments[0].content_type, "image/jpeg");
+}
+
+async fn nameless_contact_updates_preserve_known_name_profile_and_phone(kind: Kind) {
+    let store = kind.open().await;
+    store
+        .upsert_contacts(vec![Contact {
+            service_id: aci(ALICE),
+            name: Some("Alice A.".to_owned()),
+            profile_name: Some("alice".to_owned()),
+            phone: Some(PhoneNumber::new("+44700000001")),
+        }])
+        .await
+        .unwrap();
+    store
+        .apply(BackendEvent::ContactUpdated(Contact {
+            service_id: aci(ALICE),
+            name: None,
+            profile_name: None,
+            phone: None,
+        }))
+        .await
+        .unwrap();
+    let alice = summary(&store, direct(ALICE)).await;
+    assert_eq!(alice.title.as_deref(), Some("Alice A."));
+    assert_eq!(
+        alice.phone.as_ref().map(PhoneNumber::expose),
+        Some("+44700000001")
+    );
 }

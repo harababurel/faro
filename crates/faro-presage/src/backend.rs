@@ -15,6 +15,7 @@ use faro_core::domain::{
     GroupId, LinkedDevice, Message, MessageRef, PhoneNumber, ServiceId, Timestamp, TypingState,
     VerificationState,
 };
+use faro_core::guard::Allowlist;
 use futures::StreamExt as _;
 use presage::libsignal_service::content::ContentBody;
 use presage::libsignal_service::prelude::ServiceError;
@@ -30,6 +31,7 @@ use uuid::Uuid;
 
 use crate::Linked;
 use crate::convert::{self, MasterKey};
+use crate::storage::{self, StoredContact};
 
 /// Backoff between reconnection attempts: doubles from the first to the last.
 const BACKOFF: (Duration, Duration) = (Duration::from_secs(1), Duration::from_secs(60));
@@ -37,8 +39,14 @@ const BACKOFF: (Duration, Duration) = (Duration::from_secs(1), Duration::from_se
 const PROFILE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Longest wait for a picture (a profile fetch and a download, D160).
 const PICTURE_TIMEOUT: Duration = Duration::from_secs(20);
+/// Longest wait when pulling a group record listed in Signal's storage (D179).
+const GROUP_TIMEOUT: Duration = Duration::from_secs(10);
+/// Concurrent profile or group fetches over Signal's multiplexed WebSocket.
+const FETCH_CONCURRENCY: usize = 4;
 /// presage fetches a new sender's profile in the background; look again then.
 const PROFILE_RECHECK: Duration = Duration::from_secs(5);
+/// Longest wait for the contacts in Signal's storage service (D179).
+const STORAGE_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Snapshot of a group's known state so `announce_group` can emit system lines
 /// when a newer revision renames the group, changes membership, or changes the
@@ -58,26 +66,34 @@ struct KnownGroup {
 pub struct PresageBackend {
     manager: Linked,
     me: ServiceId,
+    /// Optional `--allowlist` filter so background storage/profile/group syncs
+    /// never fetch or store non-allowed groups or people (D62, D179).
+    allowlist: Option<Allowlist>,
     /// Known state of each group seen, by faro's group ID.
     groups: Rc<RefCell<HashMap<GroupId, KnownGroup>>>,
     /// Last seen serialized identity key for each peer in this session (D163).
     identity_keys: Rc<RefCell<HashMap<ServiceId, Vec<u8>>>>,
     /// Known blocked conversations in this session (D176).
     blocked: Rc<RefCell<HashSet<ConversationId>>>,
+    /// What Signal's storage service says about people, read once per run
+    /// (D179).
+    stored: Rc<RefCell<HashMap<ServiceId, StoredContact>>>,
     /// For contacts whose profile arrives later.
     events: mpsc::Sender<BackendEvent>,
 }
 
 /// Start receiving for a linked account. Must run inside a `LocalSet`.
-pub fn start(manager: Linked) -> (PresageBackend, BackendEvents) {
+pub fn start(manager: Linked, allowlist: Option<Allowlist>) -> (PresageBackend, BackendEvents) {
     let me = ServiceId::Aci(manager.registration_data().service_ids.aci);
     let (events, receiver) = mpsc::channel(EVENT_CHANNEL_CAPACITY);
     let backend = PresageBackend {
         manager,
         me,
+        allowlist,
         groups: Rc::default(),
         identity_keys: Rc::default(),
         blocked: Rc::default(),
+        stored: Rc::default(),
         events: events.clone(),
     };
     tokio::task::spawn_local(receive(backend.clone(), events));
@@ -222,25 +238,224 @@ impl PresageBackend {
             Some(key) => store.profile(uuid, key).await.ok().flatten(),
             None => None,
         };
+        let stored = self.stored.borrow().get(&id).cloned().unwrap_or_default();
         Contact {
             service_id: id,
-            name: synced
-                .as_ref()
-                .map(|c| c.name.clone())
-                .filter(|n| !n.trim().is_empty()),
-            profile_name: profile.and_then(|p| p.name).map(|name| {
-                match name.family_name.filter(|f| !f.is_empty()) {
+            name: stored.name.or_else(|| {
+                synced
+                    .as_ref()
+                    .map(|c| c.name.clone())
+                    .filter(|n| !n.trim().is_empty())
+            }),
+            profile_name: profile
+                .and_then(|p| p.name)
+                .map(|name| match name.family_name.filter(|f| !f.is_empty()) {
                     Some(family) => format!("{} {family}", name.given_name),
                     None => name.given_name,
-                }
-            }),
-            phone: synced.and_then(|c| c.phone_number).map(|p| {
-                PhoneNumber::new(
+                })
+                .filter(|n| !n.trim().is_empty())
+                .or(stored.profile_name),
+            phone: synced
+                .and_then(|c| c.phone_number)
+                .map(|p| {
                     p.format()
                         .mode(presage::libsignal_service::prelude::phonenumber::Mode::E164)
-                        .to_string(),
-                )
-            }),
+                        .to_string()
+                })
+                .or(stored.phone)
+                .map(PhoneNumber::new),
+        }
+    }
+
+    fn allows_group(&self, id: GroupId) -> bool {
+        self.allowlist
+            .as_ref()
+            .is_none_or(|list| list.groups.contains(&id))
+    }
+
+    fn allows_person(&self, id: ServiceId) -> bool {
+        self.allowlist.as_ref().is_none_or(|list| {
+            list.people.contains(&id)
+                || self
+                    .groups
+                    .borrow()
+                    .iter()
+                    .any(|(gid, g)| list.groups.contains(gid) && g.members.contains(&id))
+        })
+    }
+
+    /// Read names and profile keys from Signal's storage service, in the
+    /// background, then fetch the profiles that were missing a key and
+    /// announce everyone (D179).
+    fn sync_stored_contacts(&self) {
+        let backend = self.clone();
+        tokio::task::spawn_local(async move {
+            let read = storage::read(&backend.manager);
+            let stored = match Box::pin(tokio::time::timeout(STORAGE_TIMEOUT, read)).await {
+                Ok(Ok(stored)) => stored,
+                Ok(Err(error)) => {
+                    tracing::warn!(%error, "reading contacts from Signal's storage failed");
+                    return;
+                }
+                Err(_) => {
+                    tracing::warn!("reading contacts from Signal's storage timed out");
+                    return;
+                }
+            };
+            tracing::info!(
+                contacts = stored.contacts.len(),
+                groups = stored.groups.len(),
+                "read contacts from Signal's storage"
+            );
+            *backend.stored.borrow_mut() = stored.contacts.into_iter().collect();
+            // Groups first so `self.groups` (and the allowlist guard) knows
+            // every allowed group's members before contacts are saved or
+            // announced.
+            let Some(mut ids) = backend.fetch_stored_groups(stored.groups).await else {
+                return;
+            };
+            backend.keep_stored_contacts().await;
+            let known = backend.known_people().await;
+            ids.extend(
+                known
+                    .into_iter()
+                    .filter(|id| backend.stored.borrow().contains_key(id)),
+            );
+            ids.retain(|&id| id != backend.me && backend.allows_person(id));
+            ids.sort();
+            ids.dedup();
+            backend.announce_members(ids);
+        });
+    }
+
+    /// Fetch the groups the storage service lists that faro hasn't seen a
+    /// message in, and announce them (D179). `None` once the app is gone,
+    /// otherwise the members of every newly added group.
+    async fn fetch_stored_groups(&self, keys: Vec<MasterKey>) -> Option<Vec<ServiceId>> {
+        let pending: Vec<MasterKey> = keys
+            .into_iter()
+            .filter(|key| {
+                let id = convert::group_id(key);
+                !self.groups.borrow().contains_key(&id) && self.allows_group(id)
+            })
+            .collect();
+        futures::stream::iter(pending.iter().copied())
+            .for_each_concurrent(FETCH_CONCURRENCY, |key| {
+                let mut manager = self.manager.clone();
+                async move {
+                    // presage fetches and stores a group it doesn't have on the
+                    // way to its picture; there's no call for the group alone.
+                    let context = presage::proto::GroupContextV2 {
+                        master_key: Some(key.to_vec()),
+                        revision: Some(0),
+                        ..Default::default()
+                    };
+                    let fetch = Box::pin(manager.retrieve_group_avatar(context));
+                    match tokio::time::timeout(GROUP_TIMEOUT, fetch).await {
+                        Ok(Ok(_)) => {}
+                        Ok(Err(error)) => tracing::debug!(%error, "fetching a group failed"),
+                        Err(_) => tracing::debug!("fetching a group timed out"),
+                    }
+                }
+            })
+            .await;
+        let mut added = 0_usize;
+        let mut members = Vec::new();
+        for key in pending {
+            let id = convert::group_id(&key);
+            // Announces nothing if the group still isn't in the store (we
+            // left it, or the fetch failed).
+            if !announce_group(self, &self.events, key, 0, self.me, now_millis(), false).await {
+                return None;
+            }
+            if let Some(group) = self.groups.borrow().get(&id) {
+                added += 1;
+                members.extend(group.members.iter().copied());
+            }
+        }
+        tracing::info!(added, "groups from Signal's storage are up to date");
+        Some(members)
+    }
+
+    /// Synced contacts and group members, without this account.
+    async fn known_people(&self) -> Vec<ServiceId> {
+        let mut ids: Vec<ServiceId> = match self.manager.store().contacts().await {
+            Ok(synced) => synced
+                .filter_map(std::result::Result::ok)
+                .map(|c| ServiceId::Aci(c.uuid))
+                .collect(),
+            Err(_) => Vec::new(),
+        };
+        for (gid, group) in self.groups.borrow().iter() {
+            if self.allows_group(*gid) {
+                ids.extend(group.members.iter().copied());
+            }
+        }
+        ids.sort();
+        ids.dedup();
+        ids.retain(|id| *id != self.me && self.allows_person(*id));
+        ids
+    }
+
+    /// Write what the storage service said into presage's store, so names
+    /// and profile keys are there at the next start, before the network.
+    /// Again after each contact sync from the phone, which overwrites names.
+    async fn keep_stored_contacts(&self) {
+        let stored = self.stored.borrow().clone();
+        let mut store = self.manager.store().clone();
+        let seed_missing = store.contacts().await.is_ok_and(|mut c| c.next().is_none());
+        for (id, person) in stored {
+            let ServiceId::Aci(uuid) = id else { continue };
+            if id == self.me || !self.allows_person(id) {
+                continue;
+            }
+            if let Some(key) = person.profile_key {
+                self.save_profile_key(uuid, ProfileKey::create(key)).await;
+            }
+            let known = store
+                .contact_by_id(&convert::signal_id(id))
+                .await
+                .ok()
+                .flatten();
+            match known {
+                Some(mut contact) => {
+                    if let Some(name) = person.name
+                        && contact.name != name
+                    {
+                        contact.name = name;
+                        if let Err(error) = store.save_contact(&contact).await {
+                            tracing::debug!(%error, "saving a contact from Signal's storage failed");
+                        }
+                    }
+                }
+                // Fresh link where the phone has no legacy contact rows yet:
+                // seed active 1:1 contacts so they appear without waiting for
+                // them to message first.
+                None if seed_missing
+                    && person.active
+                    && self
+                        .allowlist
+                        .as_ref()
+                        .is_none_or(|list| list.people.contains(&id)) =>
+                {
+                    let phone_number = person.phone.as_deref().and_then(|p| p.parse().ok());
+                    let contact = presage::model::contacts::Contact {
+                        uuid,
+                        phone_number,
+                        name: person.name.unwrap_or_default(),
+                        verified: presage::libsignal_service::proto::Verified::default(),
+                        profile_key: person.profile_key.map_or_else(Vec::new, |k| k.to_vec()),
+                        expire_timer: 0,
+                        expire_timer_version: 1,
+                        inbox_position: 0,
+                        avatar: None,
+                    };
+                    if let Err(error) = store.save_contact(&contact).await {
+                        tracing::debug!(%error, "seeding a contact from Signal's storage failed");
+                    }
+                }
+                None => {}
+            }
         }
     }
 
@@ -298,21 +513,80 @@ impl PresageBackend {
     }
 
     fn refresh_profiles(&self, ids: Vec<ServiceId>) {
+        let allowed: Vec<ServiceId> = ids
+            .into_iter()
+            .filter(|&id| id != self.me && self.allows_person(id))
+            .collect();
+        if allowed.is_empty() {
+            return;
+        }
         let backend = self.clone();
         tokio::task::spawn_local(async move {
-            for id in ids {
-                if backend.fetch_profile(id).await {
-                    let contact = backend.contact(id).await;
-                    if backend
+            let mut stream = futures::stream::iter(allowed)
+                .map(|id| {
+                    let backend = backend.clone();
+                    async move {
+                        if backend.fetch_profile(id).await {
+                            Some(backend.contact(id).await)
+                        } else {
+                            None
+                        }
+                    }
+                })
+                .buffered(FETCH_CONCURRENCY);
+            while let Some(maybe_contact) = stream.next().await {
+                if let Some(contact) = maybe_contact
+                    && backend
                         .events
                         .send(BackendEvent::ContactUpdated(contact))
                         .await
                         .is_err()
-                    {
-                        return;
-                    }
+                {
+                    return;
                 }
             }
+        });
+    }
+
+    /// Announce people who joined a group while faro runs (or were synced from
+    /// Signal's storage), fetching missing profiles concurrently in the
+    /// background.
+    fn announce_members(&self, ids: Vec<ServiceId>) {
+        let allowed: Vec<ServiceId> = ids
+            .into_iter()
+            .filter(|&id| id != self.me && self.allows_person(id))
+            .collect();
+        if allowed.is_empty() {
+            return;
+        }
+        let backend = self.clone();
+        tokio::task::spawn_local(async move {
+            let people = allowed.len();
+            let mut fetched = 0_usize;
+            let mut stream = futures::stream::iter(allowed)
+                .map(|id| {
+                    let backend = backend.clone();
+                    async move {
+                        let did_fetch = backend.fetch_profile(id).await;
+                        let contact = backend.contact(id).await;
+                        (did_fetch, contact)
+                    }
+                })
+                .buffered(FETCH_CONCURRENCY);
+            while let Some((did_fetch, contact)) = stream.next().await {
+                if did_fetch {
+                    fetched += 1;
+                }
+                if backend
+                    .events
+                    .send(BackendEvent::ContactUpdated(contact))
+                    .await
+                    .is_err()
+                {
+                    return;
+                }
+            }
+            tracing::info!(people, fetched, "profiles are up to date");
         });
     }
 
@@ -700,7 +974,7 @@ impl Backend for PresageBackend {
                 uuid,
                 phone_number: None,
                 name: String::new(),
-                verified: presage::proto::Verified::default(),
+                verified: presage::libsignal_service::proto::Verified::default(),
                 profile_key: Vec::new(),
                 expire_timer: 0,
                 expire_timer_version: 1,
@@ -869,7 +1143,7 @@ impl Backend for PresageBackend {
                             uuid,
                             phone_number: None,
                             name: String::new(),
-                            verified: presage::proto::Verified::default(),
+                            verified: presage::libsignal_service::proto::Verified::default(),
                             profile_key: Vec::new(),
                             expire_timer: secs,
                             expire_timer_version: 1,
@@ -1100,6 +1374,7 @@ async fn on_received(
             if !seen.asked_for_contacts {
                 seen.asked_for_contacts = true;
                 backend.request_contacts();
+                backend.sync_stored_contacts();
             }
             true
         }
@@ -1109,6 +1384,7 @@ async fn on_received(
         }
         Received::Contacts => {
             tracing::info!("contacts synced from the phone");
+            backend.keep_stored_contacts().await;
             let Ok(contacts) = backend.contacts().await else {
                 return true;
             };
@@ -1138,7 +1414,7 @@ async fn on_received(
             let sent_at_ms = u64::try_from(content.metadata.client_timestamp.timestamp_millis())
                 .unwrap_or_else(|_| now_millis());
             if let Some((key, revision)) = convert::group_of(&content)
-                && !announce_group(backend, events, key, revision, sender, sent_at_ms).await
+                && !announce_group(backend, events, key, revision, sender, sent_at_ms, true).await
             {
                 return false;
             }
@@ -1288,6 +1564,7 @@ async fn announce_group(
     revision: u32,
     sender: ServiceId,
     sent_at_ms: u64,
+    announce_joiners: bool,
 ) -> bool {
     let id = convert::group_id(&key);
     let previous = backend.groups.borrow().get(&id).cloned();
@@ -1299,10 +1576,12 @@ async fn announce_group(
     let Ok(Some(group)) = backend.manager.store().group(key).await else {
         return true;
     };
-    for member in &group.members {
-        backend
-            .save_profile_key(Uuid::from(member.aci), member.profile_key)
-            .await;
+    if backend.allows_group(id) {
+        for member in &group.members {
+            backend
+                .save_profile_key(Uuid::from(member.aci), member.profile_key)
+                .await;
+        }
     }
     let members: Vec<ServiceId> = group
         .members
@@ -1312,6 +1591,11 @@ async fn announce_group(
     let timer_secs = group
         .disappearing_messages_timer
         .and_then(|t| (t.duration > 0).then_some(t.duration));
+    let joined = if announce_joiners {
+        joined_members(&members, previous.as_ref(), backend.me)
+    } else {
+        Vec::new()
+    };
     let sys_events = previous
         .as_ref()
         .map(|old| {
@@ -1346,6 +1630,10 @@ async fn announce_group(
     {
         return false;
     }
+    // After the group, so the allowlist guard knows its members.
+    if !joined.is_empty() {
+        backend.announce_members(joined);
+    }
     if events
         .send(BackendEvent::DisappearingTimer {
             conversation: ConversationId::Group(id),
@@ -1356,7 +1644,30 @@ async fn announce_group(
     {
         return false;
     }
-    let direction = if sender == backend.me {
+    send_group_system_events(events, id, sender, backend.me, sent_at_ms, sys_events).await
+}
+
+fn joined_members(
+    members: &[ServiceId],
+    previous: Option<&KnownGroup>,
+    me: ServiceId,
+) -> Vec<ServiceId> {
+    members
+        .iter()
+        .copied()
+        .filter(|m| *m != me && previous.is_none_or(|old| !old.members.contains(m)))
+        .collect()
+}
+
+async fn send_group_system_events(
+    events: &mpsc::Sender<BackendEvent>,
+    id: GroupId,
+    sender: ServiceId,
+    me: ServiceId,
+    sent_at_ms: u64,
+    sys_events: Vec<faro_core::domain::SystemEvent>,
+) -> bool {
+    let direction = if sender == me {
         Direction::Outgoing(DeliveryStatus::Sent)
     } else {
         Direction::Incoming
