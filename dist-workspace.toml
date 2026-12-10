@@ -65,7 +65,8 @@ protobuf = "*"
 cmake = "*"
 
 # Native GitHub-hosted ARM64 Linux runner (22.04, like x86_64, so the glibc
-# baseline stays 2.35), so aarch64 builds natively
-# instead of cross-compiling.
+# baseline stays 2.35) and macos-15 for Apple Silicon (macos-14 was retired
+# by GitHub Actions).
 [dist.github-custom-runners]
 aarch64-unknown-linux-gnu = "ubuntu-22.04-arm"
+aarch64-apple-darwin = "macos-15"
