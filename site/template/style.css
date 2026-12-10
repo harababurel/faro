@@ -293,10 +293,10 @@ main > section:not(.panel-section):not(.hero) {
 }
 
 .tabs {
-  gap: .25rem 1.15rem; flex-wrap: wrap;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--border); margin-bottom: 1rem;
 }
-html.js .tabs.js-only { display: flex; }
+html.js .tabs.js-only { display: flex; gap: .35rem 1.4rem; }
 html.js .no-js-head { display: none; }
 .tab {
   background: none; border: 0; border-bottom: 2px solid transparent;
