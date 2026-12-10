@@ -44,6 +44,8 @@ Images that are only on the clipboard as TIFF (some macOS apps) are converted to
 
 mosh measures some emoji differently from kitty and tmux, which misaligns borders. faro detects when it, or any client of its tmux session, runs under mosh and then draws those emoji in a simpler form every terminal measures alike (❤️ becomes ❤, a family becomes its people), switching back when mosh detaches. Force either way with `--emoji full|compatible` or `[ui] emoji` in the config. Other programs in the same tmux can still look misaligned through mosh.
 
+**Blink Shell (iPadOS):** to use `Alt` shortcuts (`Alt+J/K`, `Alt+S`, `Alt+I`, `Alt+Shift+B/I/X/M/S`), open Blink's keyboard settings (`Cmd+,` › *Keyboard* › *Option*) and set *Left as modifier* to *Esc*. Blink's `hterm` renderer also measures Indic spacing combining vowel signs (like Devanagari `ा`, `ि`, `ी`, `ो`) as 0 cells instead of 1, disagreeing with tmux and `unicode-width`, so rows with Devanagari text can shift left in Blink even when tmux has them aligned.
+
 ## Colours
 
 faro guesses how many colours your terminal shows: truecolor when `COLORTERM` says so, inside tmux, or in terminals known to support it (kitty, Ghostty, WezTerm, iTerm2, Alacritty, foot…); otherwise 256 colours, or 16 on the Linux console and similar. Override it with `[ui] colors = "truecolor" | "256" | "16"` or `Settings › Colours`, which also shows what was detected.

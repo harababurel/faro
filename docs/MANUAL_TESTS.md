@@ -828,13 +828,14 @@ Notes (version, OS, terminal, what went wrong):
 
 ## Text styles and spoilers (D177)
 
-- [ ] **Demo styled messages & spoilers:** run `faro demo` and open *Scranton Branch* or *Jim Halpert*: Dwight's fire-drill announcement renders `ATTENTION.` in bold and `1500 hours` in secondary-coloured monospace; Jim's message renders its spoiler span masked as `░░░░░░░░░░░░░` in muted text, and the sidebar preview also masks the spoiler as `░` without leaking it.
+- [x] **Demo styled messages & spoilers:** run `faro demo` and open *Scranton Branch* or *Jim Halpert*: Dwight's fire-drill announcement renders `ATTENTION.` in bold and `1500 hours` in secondary-coloured monospace; Jim's message renders its spoiler span masked as `░░░░░░░░░░░░░` in muted text, and the sidebar preview also masks the spoiler as `░` without leaking it.
 - [x] **Reveal & hide spoilers (`S` / `v` / menu):** select a message containing a spoiler (`↑` or click) and press `S` (or `v`, or `Enter` › *Reveal spoilers*): the `░` mask is replaced by the underlined spoiler text; press `S` again (or *Hide spoilers*) to re-mask it.
 - [ ] **Compose & send text styles (`Alt+Shift+B`, `Alt+Shift+I`, `Alt+Shift+X`, `Alt+Shift+M`, `Alt+Shift+S`):** in the input box, press `Alt+Shift+B` (bold), `Alt+Shift+I` (italic), `Alt+Shift+X` (strikethrough), `Alt+Shift+M` (monospace), or `Alt+Shift+S` (spoiler) either before typing (an active badge `bold · mono …` appears on the bottom-right of the input border) or while the cursor touches a word: the word renders with that style live in the input box. Send the message (`Enter`): the styles render in the timeline, survive a restart (`faro.db`), preserve across message edits (`e`), and arrive on linked Signal devices as native Signal `BodyRange` formatting.
 
 Notes (version, OS, terminal, what went wrong):
 
-- 2026-12-08, owner, kitty → ssh → tmux (demo): sending a spoiler, revealing/re-masking with `S`, and monospace coloring passed. Found keybinding conflicts in `tmux` (`Ctrl+I` arrived as `Tab`/`FocusNext`, `Ctrl+B` caught by `tmux` prefix) — moved formatting bindings to `Alt+Shift+B/I/X/M/S` and restored readline `Ctrl+E`/`Ctrl+U` (needs quick re-check). Also note: an existing non-`--fresh` demo DB created before D177 won't contain Jim's seeded spoiler message.
+- 2026-12-08, owner, kitty → ssh → tmux (demo): sending a spoiler, revealing/re-masking with `S`, and monospace coloring passed. Found keybinding conflicts in `tmux` (`Ctrl+I` arrived as `Tab`/`FocusNext`, `Ctrl+B` caught by `tmux` prefix) — moved formatting bindings to `Alt+Shift+B/I/X/M/S` and restored readline `Ctrl+E`/`Ctrl+U` (`89fa7f7`).
+- 2026-12-10, owner, iPad Pro Blink Shell → ssh → tmux (`demo --fresh`): Jim's seeded spoiler, `Alt+Shift+B/I/X/M/S` compose/send/render, restored `Ctrl+E`/`Ctrl+U`, and lowercase `Alt+i`/`Alt+s` all passed (after setting Blink Option › Left as modifier = Esc). Native Signal `BodyRange` delivery to linked phone still to check in Part B. Also observed Blink (`hterm`) shifting Devanagari rows left by the number of `Mc` vowel signs (`ा`, `ि`, `ी`, `ो`) even though `tmux capture-pane` is aligned; documented in `docs/TERMINALS.md`.
 
 ## Standalone bubble height & overlay image clipping
 
