@@ -97,25 +97,30 @@ html.js .js-only { display: inline-flex; align-items: center; gap: .3em; }
 }
 
 main { max-width: 75rem; margin: 0 auto; padding: 0 1.25rem; container-type: inline-size; }
-section { margin: 3rem 0; }
-main > section:not(.panel-section) { max-width: 46rem; margin-left: auto; margin-right: auto; }
+section { margin: 2.5rem 0; }
+main > section:not(.panel-section):not(.hero) {
+  max-width: 46rem; margin-left: auto; margin-right: auto;
+  border-top: 1px solid var(--border); padding-top: 2.25rem;
+}
 
-.hero { margin-top: 3.5rem; }
-/* One line wherever 25 monospace characters fit the column (15em, plus a
+.hero { max-width: 75rem; margin: 2.25rem 0 1.75rem; }
+/* One line wherever 23 monospace characters fit the column (15em, plus a
    margin); below 2rem it wraps, balanced. */
 .hero h1 { font-size: clamp(2rem, calc((100vw - 2.5rem) / 15.5), 3rem); text-wrap: balance; }
-.subline { font-size: 1.2rem; max-width: 60ch; }
-.cta { display: flex; align-items: stretch; gap: 1rem; flex-wrap: wrap; }
+.subline { font-size: 1.15rem; max-width: 58ch; }
+.cta { display: flex; align-items: stretch; gap: .75rem; flex-wrap: wrap; max-width: 46rem; }
 .btn {
   display: inline-flex; align-items: center; gap: .4em; text-decoration: none;
-  background: var(--accent); color: var(--bg); font-weight: 700;
+  background: var(--panel); color: var(--fg); font-weight: 700;
   border: 1px solid var(--accent); border-radius: 6px; padding: .5rem .9rem;
 }
-.btn:hover { filter: brightness(1.08); }
-.hero-install { flex: 1 1 22rem; min-width: 0; }
-.facts { color: var(--muted); font-size: .85rem; max-width: none; }
+.btn:hover { color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--bg); }
+.btn.primary:hover { color: var(--bg); filter: brightness(1.08); }
+.hero-install { flex: 1 1 20rem; min-width: 0; }
+.facts { color: var(--muted); font-size: .85rem; max-width: none; margin: 0; }
 
-.panel-section { max-width: 75rem; }
+.panel-section { max-width: 75rem; margin-top: 0; }
 .panel { margin: 0; }
 .panel .frame {
   position: relative;
@@ -275,16 +280,31 @@ main > section:not(.panel-section) { max-width: 46rem; margin-left: auto; margin
 .panel:fullscreen .frame { flex: none; }
 .panel:fullscreen figcaption { flex: none; }
 
-.why-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem 2rem; }
-.why-grid > div > p { margin: 0; }
-@media (max-width: 640px) { .why-grid { grid-template-columns: 1fr; } }
-
-.tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .8rem; }
-.tab {
-  background: none; border: 1px solid var(--border); border-radius: 6px 6px 0 0;
-  color: var(--fg); padding: .35rem .8rem; cursor: pointer; font-size: .9rem;
+.specs { margin: 0; border-top: 1px solid var(--border); }
+.specs > div {
+  display: grid; grid-template-columns: 12.5rem 1fr; gap: .4rem 1.5rem;
+  padding: .85rem 0; border-bottom: 1px solid var(--border);
+  align-items: baseline;
 }
-.tab[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+.specs dt { font-family: var(--mono); font-weight: 700; font-size: .95rem; }
+.specs dd { margin: 0; min-width: 0; }
+@media (max-width: 640px) {
+  .specs > div { grid-template-columns: 1fr; gap: .25rem; }
+}
+
+.tabs {
+  gap: .25rem 1.15rem; flex-wrap: wrap;
+  border-bottom: 1px solid var(--border); margin-bottom: 1rem;
+}
+html.js .tabs.js-only { display: flex; }
+html.js .no-js-head { display: none; }
+.tab {
+  background: none; border: 0; border-bottom: 2px solid transparent;
+  margin-bottom: -1px; color: var(--muted);
+  padding: .45rem 0; cursor: pointer; font-size: .9rem;
+}
+.tab:hover { color: var(--fg); }
+.tab[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--fg); font-weight: 700; }
 
 .codeblock {
   display: flex; align-items: center; gap: .75rem;
@@ -308,7 +328,7 @@ main > section:not(.panel-section) { max-width: 46rem; margin-left: auto; margin
 }
 .copy:hover { border-color: var(--accent); color: var(--accent); }
 .install h3 { margin-top: 1.4rem; }
-.install .note { font-size: .9rem; }
+.install .note { font-size: .9rem; color: var(--muted); }
 .prereq { border-collapse: collapse; margin: 0 0 1rem; }
 .prereq th, .prereq td { border: 1px solid var(--border); padding: .35rem .7rem; text-align: left; }
 .prereq th { font-family: var(--mono); font-size: .85rem; }
@@ -330,7 +350,8 @@ main > section:not(.panel-section) { max-width: 46rem; margin-left: auto; margin
 .keytable thead th { font-family: var(--mono); font-size: .85rem; }
 .keytable th[scope="row"] { white-space: nowrap; font-weight: 400; }
 
-.faq details { border-bottom: 1px solid var(--border); padding: .5rem 0; }
+.faq details { border-bottom: 1px solid var(--border); padding: .6rem 0; }
+.faq details:first-of-type { border-top: 1px solid var(--border); }
 .faq summary { font-weight: 700; cursor: pointer; }
 .faq summary:hover { color: var(--accent); }
 .faq details p { margin: .6rem 0 .4rem; }

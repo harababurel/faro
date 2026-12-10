@@ -77,13 +77,13 @@
     <h1 id="hero-title">Signal in your terminal</h1>
     <p class="subline">An unofficial, open-source Signal client for tmux and SSH. Keyboard-driven, built on presage and libsignal.</p>
     <p class="cta">
-      <a class="btn primary" id="demo-cta" href="#demo">▶ See it here, no install</a>
       <span class="codeblock hero-install">
         <code>brew install harababurel/tap/faro</code>
         <button class="copy js-only" type="button" data-method="brew">Copy<span class="sr-only"> the install command</span></button>
       </span>
+      <a class="btn" id="demo-cta" href="#demo">▶ See it here, no install</a>
     </p>
-    <p class="facts">Unofficial · not affiliated with Signal · AGPL-3.0 · v{{version}} ({{date}})</p>
+    <p class="facts">v{{version}} ({{date}}) · AGPL-3.0 · macOS, Linux, FreeBSD</p>
   </section>
 
   <section class="panel-section" id="demo" aria-labelledby="demo-title">
@@ -127,104 +127,125 @@
   </section>
 
   <section class="why" aria-labelledby="why-title">
-    <h2 id="why-title">Why faro</h2>
-    <div class="why-grid">
+    <h2 id="why-title">What it does</h2>
+    <dl class="specs">
       <div>
-        <h3>Stays responsive</h3>
-        <p>Network, decryption, and SQLite run off the UI thread, so typing stays quick even when a backlog floods in.</p>
+        <dt>Stays responsive</dt>
+        <dd>Network, decryption, and SQLite run off the UI thread, so typing stays quick even when a backlog floods in.</dd>
       </div>
       <div>
-        <h3>Command palette &amp; search</h3>
-        <p><kbd>Ctrl+P</kbd> handles chats, settings, themes, commands, and full-text search, with <code>/</code> slash commands and rebindable keys.</p>
+        <dt>Palette &amp; search</dt>
+        <dd><kbd>Ctrl+P</kbd> handles chats, settings, themes, commands, and full-text search, with <code>/</code> slash commands and rebindable keys.</dd>
       </div>
       <div>
-        <h3>Built for SSH and tmux</h3>
-        <p>Clipboard copy over SSH (OSC 52), unread count in the tmux title, focus-aware read receipts, and aligned emoji even through mosh.</p>
+        <dt>SSH &amp; tmux</dt>
+        <dd>OSC 52 clipboard copy, unread count in the tmux title, focus-aware read receipts, and aligned emoji through mosh.</dd>
       </div>
       <div>
-        <h3>Real Signal features</h3>
-        <p>History transfer on link, disappearing messages, safety number verification, quote threads, text styles and spoilers, message requests, and blocking.</p>
+        <dt>Signal features</dt>
+        <dd>History transfer on link, disappearing messages, safety number verification, quote threads, text styles and spoilers, message requests, and blocking.</dd>
       </div>
       <div>
-        <h3>Optional encryption at rest</h3>
-        <p>Plain <code>0600</code> files by default, or encrypt databases and media on disk with <code>faro encrypt</code> and lock the screen with <kbd>Alt+L</kbd>.</p>
+        <dt>On-disk encryption</dt>
+        <dd>Plain <code>0600</code> files by default, or encrypt databases and media at rest with <code>faro encrypt</code> and lock with <kbd>Alt+L</kbd>.</dd>
       </div>
       <div>
-        <h3>Rich terminal UI</h3>
-        <p>Bubbles or IRC layout, two-row previews with profile pictures, inline images (kitty, sixel, iTerm2, or half-blocks), voice notes with waveforms, and 35+ themes.</p>
+        <dt>Terminal UI</dt>
+        <dd>Bubbles or IRC layout, two-row previews with profile pictures, inline images (kitty, sixel, iTerm2, or half-blocks), voice notes with waveforms, and 35+ themes.</dd>
       </div>
-    </div>
+    </dl>
   </section>
 
   <section class="install" id="install" aria-labelledby="install-title">
     <h2 id="install-title">Install</h2>
 
-    <h3>macOS / Linux (Homebrew)</h3>
-    <div class="codeblock">
-      <pre>brew install harababurel/tap/faro</pre>
-      <button class="copy js-only" type="button" data-method="brew">Copy<span class="sr-only"> the Homebrew command</span></button>
+    <div class="tabs js-only" role="tablist" aria-label="Install method">
+      <button class="tab" type="button" role="tab" id="tab-brew" aria-controls="inst-brew" aria-selected="true">Homebrew</button>
+      <button class="tab" type="button" role="tab" id="tab-aur" aria-controls="inst-aur" aria-selected="false">Arch (AUR)</button>
+      <button class="tab" type="button" role="tab" id="tab-deb" aria-controls="inst-deb" aria-selected="false">Debian / Ubuntu</button>
+      <button class="tab" type="button" role="tab" id="tab-pkg" aria-controls="inst-pkg" aria-selected="false">FreeBSD</button>
+      <button class="tab" type="button" role="tab" id="tab-bin" aria-controls="inst-bin" aria-selected="false">Prebuilt</button>
+      <button class="tab" type="button" role="tab" id="tab-src" aria-controls="inst-src" aria-selected="false">From source</button>
     </div>
 
-    <h3>Arch Linux (AUR)</h3>
-    <div class="codeblock">
-      <pre>yay -S faro-bin</pre>
-      <button class="copy js-only" type="button" data-method="aur">Copy<span class="sr-only"> the AUR command</span></button>
+    <div id="inst-brew" role="tabpanel" aria-labelledby="tab-brew">
+      <h3 class="no-js-head">macOS / Linux (Homebrew)</h3>
+      <div class="codeblock">
+        <pre>brew install harababurel/tap/faro</pre>
+        <button class="copy js-only" type="button" data-method="brew">Copy<span class="sr-only"> the Homebrew command</span></button>
+      </div>
+      <p class="note">Works on macOS and Linux.</p>
     </div>
-    <p class="note">or <code>faro</code> to build the release from source, <code>faro-git</code> for the latest commit; any AUR helper works.</p>
 
-    <h3>Debian / Ubuntu (.deb)</h3>
-    <div class="codeblock">
-      <pre>curl -LO https://github.com/harababurel/faro/releases/latest/download/faro_amd64.deb
+    <div id="inst-aur" role="tabpanel" aria-labelledby="tab-aur">
+      <h3 class="no-js-head">Arch Linux (AUR)</h3>
+      <div class="codeblock">
+        <pre>yay -S faro-bin</pre>
+        <button class="copy js-only" type="button" data-method="aur">Copy<span class="sr-only"> the AUR command</span></button>
+      </div>
+      <p class="note">or <code>faro</code> to build the release from source, <code>faro-git</code> for the latest commit; any AUR helper works.</p>
+    </div>
+
+    <div id="inst-deb" role="tabpanel" aria-labelledby="tab-deb">
+      <h3 class="no-js-head">Debian / Ubuntu (.deb)</h3>
+      <div class="codeblock">
+        <pre>curl -LO https://github.com/harababurel/faro/releases/latest/download/faro_amd64.deb
 sudo apt install ./faro_amd64.deb</pre>
-      <button class="copy js-only" type="button" data-method="deb">Copy<span class="sr-only"> the .deb commands</span></button>
+        <button class="copy js-only" type="button" data-method="deb">Copy<span class="sr-only"> the .deb commands</span></button>
+      </div>
+      <p class="note"><code>faro_arm64.deb</code> on ARM.</p>
     </div>
-    <p class="note"><code>faro_arm64.deb</code> on ARM.</p>
 
-    <h3>FreeBSD</h3>
-    <div class="codeblock">
-      <pre>pkg install faro</pre>
-      <button class="copy js-only" type="button" data-method="pkg">Copy<span class="sr-only"> the FreeBSD command</span></button>
+    <div id="inst-pkg" role="tabpanel" aria-labelledby="tab-pkg">
+      <h3 class="no-js-head">FreeBSD</h3>
+      <div class="codeblock">
+        <pre>pkg install faro</pre>
+        <button class="copy js-only" type="button" data-method="pkg">Copy<span class="sr-only"> the FreeBSD command</span></button>
+      </div>
+      <p class="note">The <a href="https://www.freshports.org/net-im/faro/">net-im/faro</a> port, maintained by the FreeBSD community.</p>
     </div>
-    <p class="note">The <a href="https://www.freshports.org/net-im/faro/">net-im/faro</a> port, maintained by the FreeBSD community.</p>
 
-    <h3>Prebuilt binary</h3>
-    <p>macOS (Apple silicon, Intel) and Linux (x86_64, ARM64) archives with checksums on the <a href="https://github.com/harababurel/faro/releases/latest">releases page</a>.</p>
+    <div id="inst-bin" role="tabpanel" aria-labelledby="tab-bin">
+      <h3 class="no-js-head">Prebuilt binary</h3>
+      <p>macOS (Apple silicon, Intel) and Linux (x86_64, ARM64) archives with checksums on the <a href="https://github.com/harababurel/faro/releases/latest">releases page</a>.</p>
+    </div>
 
-    <h3>From source</h3>
-    <div class="codeblock">
-      <pre>git clone https://github.com/harababurel/faro
+    <div id="inst-src" role="tabpanel" aria-labelledby="tab-src">
+      <h3 class="no-js-head">From source</h3>
+      <div class="codeblock">
+        <pre>git clone https://github.com/harababurel/faro
 cd faro
 cargo build --release          <span class="cmt"># binary: target/release/faro</span></pre>
-      <button class="copy js-only" type="button" data-method="cargo">Copy<span class="sr-only"> the build commands</span></button>
+        <button class="copy js-only" type="button" data-method="cargo">Copy<span class="sr-only"> the build commands</span></button>
+      </div>
+      <p>Needs Rust via <a href="https://rustup.rs">rustup</a> (the toolchain is pinned in the repo), plus <code>protoc</code> and a C toolchain for libsignal and SQLCipher:</p>
+      <table class="prereq">
+        <caption class="sr-only">Build prerequisites per operating system</caption>
+        <thead><tr><th>OS</th><th>Packages</th></tr></thead>
+        <tbody>
+          <tr><td>Arch</td><td><code>sudo pacman -S protobuf cmake clang pkgconf openssl</code></td></tr>
+          <tr><td>Debian/Ubuntu</td><td><code>sudo apt install protobuf-compiler cmake clang pkg-config libssl-dev</code></td></tr>
+          <tr><td>macOS</td><td><code>brew install protobuf cmake</code></td></tr>
+        </tbody>
+      </table>
     </div>
-    <p>You need Rust via <a href="https://rustup.rs">rustup</a>; the exact toolchain is pinned in the repo and rustup installs it on the first build. Building also needs the protobuf compiler and a C toolchain for libsignal and SQLCipher:</p>
-    <table class="prereq">
-      <caption class="sr-only">Build prerequisites per operating system</caption>
-      <thead><tr><th>OS</th><th>Packages</th></tr></thead>
-      <tbody>
-        <tr><td>Arch</td><td><code>sudo pacman -S protobuf cmake clang pkgconf openssl</code></td></tr>
-        <tr><td>Debian/Ubuntu</td><td><code>sudo apt install protobuf-compiler cmake clang pkg-config libssl-dev</code></td></tr>
-        <tr><td>macOS</td><td><code>brew install protobuf cmake</code></td></tr>
-      </tbody>
-    </table>
 
     <h3>First run</h3>
-    <p>Works the same whichever way you installed faro. Try it before linking anything:</p>
     <div class="codeblock">
       <pre>faro demo   <span class="cmt"># try it with fake contacts first</span>
-faro link   <span class="cmt"># then link it: scan the QR code in Signal › Settings › Linked devices</span>
+faro link   <span class="cmt"># scan the QR code in Signal › Settings › Linked devices</span>
 faro</pre>
     </div>
   </section>
 
   <section class="trust" id="trust" aria-labelledby="trust-title">
-    <h2 id="trust-title">How it works, and what to trust</h2>
+    <h2 id="trust-title">How it works</h2>
     <figure class="diagram">
       <svg viewBox="0 0 660 250" role="img" aria-label="Diagram: your phone, the primary device, links to faro. faro talks to Signal servers through presage and libsignal, over an end-to-end encrypted connection. Message history and keys are stored in a folder on your own machine, readable only by you.">
-        <g class="box"><rect x="16" y="14" width="230" height="46" rx="8"/><text x="32" y="33">your phone</text><text class="sub" x="32" y="51">primary device</text></g>
-        <g class="box"><rect x="414" y="14" width="230" height="46" rx="8"/><text x="430" y="33">Signal servers</text><text class="sub" x="430" y="51">end-to-end encrypted</text></g>
-        <g class="box"><rect x="16" y="112" width="360" height="46" rx="8"/><text x="32" y="131">faro ── presage ── libsignal</text><text class="sub" x="32" y="149">faro implements no cryptography</text></g>
-        <g class="box"><rect x="16" y="196" width="360" height="46" rx="8"/><text x="32" y="215">~/.local/share/faro</text><text class="sub" x="32" y="233">history &amp; keys · readable only by you</text></g>
+        <g class="box"><rect x="16" y="14" width="230" height="46" rx="3"/><text x="32" y="33">your phone</text><text class="sub" x="32" y="51">primary device</text></g>
+        <g class="box"><rect x="414" y="14" width="230" height="46" rx="3"/><text x="430" y="33">Signal servers</text><text class="sub" x="430" y="51">end-to-end encrypted</text></g>
+        <g class="box"><rect x="16" y="112" width="360" height="46" rx="3"/><text x="32" y="131">faro ── presage ── libsignal</text><text class="sub" x="32" y="149">faro implements no cryptography</text></g>
+        <g class="box"><rect x="16" y="196" width="360" height="46" rx="3"/><text x="32" y="215">~/.local/share/faro</text><text class="sub" x="32" y="233">history &amp; keys · readable only by you</text></g>
         <path class="wire" d="M131 60 V106" marker-end="url(#arr)"/>
         <text class="sub" x="139" y="90">links</text>
         <path class="wire" d="M376 135 H529 V66" marker-end="url(#arr)"/>
@@ -233,25 +254,25 @@ faro</pre>
       </svg>
     </figure>
     <ul class="statements">
-      <li><strong>It&rsquo;s a linked device, like Signal Desktop.</strong> Your phone stays your primary device. faro links with a QR code (<code>faro link</code>).</li>
-      <li><strong>faro doesn&rsquo;t implement any cryptography.</strong> It talks to Signal through <a href="https://github.com/whisperfish/presage">presage</a>, which builds on libsignal, Signal&rsquo;s own protocol library.</li>
-      <li><strong>Your data stays on your machine.</strong> Keys and history live in <code>~/.local/share/faro</code>, readable only by you (<code>0600</code>). You can optionally encrypt the databases and media at rest with <code>faro encrypt</code> and lock the session with <kbd>Alt+L</kbd>.</li>
-      <li><strong>No telemetry.</strong> faro talks only to Signal&rsquo;s servers. The exceptions are remote voice transcription and update checks, both off by default. Logs never contain message text or phone numbers.</li>
+      <li><strong>Linked device.</strong> Your phone stays the primary device; faro links with a QR code via <code>faro link</code>, the same way Signal Desktop does.</li>
+      <li><strong>No custom crypto.</strong> faro talks to Signal through <a href="https://github.com/whisperfish/presage">presage</a> and libsignal, Signal&rsquo;s own protocol library.</li>
+      <li><strong>Local storage.</strong> Keys and history live in <code>~/.local/share/faro</code> (<code>0600</code>), with optional at-rest encryption via <code>faro encrypt</code>.</li>
+      <li><strong>No telemetry.</strong> faro connects only to Signal&rsquo;s servers. Remote voice transcription and update checks are both off by default, and logs redact message text and phone numbers.</li>
     </ul>
   </section>
 
   <section class="limits" aria-labelledby="limits-title">
-    <h2 id="limits-title">What it doesn&rsquo;t do (yet)</h2>
+    <h2 id="limits-title">Limitations</h2>
     <ul>
-      <li>No voice or video calls (missed and answered calls show in the timeline); no stories.</li>
-      <li>It can&rsquo;t be your only device: you need Signal on a phone.</li>
-      <li>No Windows.</li>
-      <li>It&rsquo;s unofficial: Signal doesn&rsquo;t support it, and a Signal server change can break it until faro catches up.</li>
+      <li>No voice or video calls (call events show in the timeline) and no stories.</li>
+      <li>Requires Signal on a phone; it cannot be your only device.</li>
+      <li>No Windows support.</li>
+      <li>Unofficial: Signal does not support it, and a Signal server change can break it until faro catches up.</li>
     </ul>
   </section>
 
   <section class="keys" aria-labelledby="keys-title">
-    <h2 id="keys-title">A few keys</h2>
+    <h2 id="keys-title">Default keys</h2>
     <table class="keytable">
       <caption class="sr-only">Some default keys in faro</caption>
       <thead><tr><th scope="col">Key</th><th scope="col">What</th></tr></thead>
@@ -259,50 +280,26 @@ faro</pre>
 {{keys}}
       </tbody>
     </table>
-    <p><a href="https://github.com/harababurel/faro#keys">All keys and what they do</a>.</p>
+    <p><a href="https://github.com/harababurel/faro#keys">Full keybinding reference</a> &middot; every key can be rebound in <code>~/.config/faro/config.toml</code>.</p>
   </section>
 
   <section class="faq" aria-labelledby="faq-title">
     <h2 id="faq-title">FAQ</h2>
     <details>
-      <summary>Is this an official Signal app?</summary>
-      <p>No. faro is an independent, open-source project. It isn&rsquo;t affiliated with or supported by Signal.</p>
-    </details>
-    <details>
-      <summary>Do I still need my phone?</summary>
-      <p>Yes. faro links to your account as a secondary device, like Signal Desktop. Your phone stays the primary device.</p>
-    </details>
-    <details>
-      <summary>Is it safe?</summary>
-      <p>faro doesn&rsquo;t do its own cryptography. It uses presage, which builds on libsignal, Signal&rsquo;s own library. Messages are end-to-end encrypted just like in other Signal clients. Your history and keys stay on your machine, readable only by you, and you can encrypt them at rest with <code>faro encrypt</code> and lock the screen with <kbd>Alt+L</kbd>.</p>
-    </details>
-    <details>
       <summary>Can Signal block me for using it?</summary>
-      <p>Unlikely, but there&rsquo;s no promise. faro links like Signal Desktop does, and other unofficial clients such as signal-cli have done the same for years. Signal doesn&rsquo;t support them, though: a change on their side can break faro until it&rsquo;s updated. Your phone keeps working either way.</p>
+      <p>Unlikely, though there is no guarantee. faro links the same way Signal Desktop and other unofficial clients like signal-cli do. A protocol change on Signal&rsquo;s side can break faro until it catches up, while your phone keeps working normally.</p>
     </details>
     <details>
       <summary>Which terminals work?</summary>
       <p>Any modern one. It&rsquo;s built and tested in kitty, inside tmux and over SSH or mosh; Ghostty, WezTerm, iTerm2, foot and Alacritty should work too. Rounded bubbles fall back to bars in terminals that don&rsquo;t support the corner glyphs.</p>
     </details>
     <details>
-      <summary>Does it support calls / stories / Windows?</summary>
-      <p>Not today &mdash; see <a href="#limits-title">what it doesn&rsquo;t do (yet)</a>.</p>
-    </details>
-    <details>
-      <summary>Can I change the keys and colours?</summary>
-      <p>Yes. Every key can be rebound in <code>~/.config/faro/config.toml</code>. 35+ themes are built in, and you can drop in your own (OpenCode&rsquo;s theme format).</p>
-    </details>
-    <details>
-      <summary>Who are the people in the demo?</summary>
-      <p>Made-up coworkers at a paper company, inspired by <em>The Office</em>. None of the accounts or messages are real.</p>
-    </details>
-    <details>
       <summary>Is the demo really faro?</summary>
-      <p>Yes. It&rsquo;s the same Rust code compiled to WebAssembly, with a fake backend instead of Signal.</p>
+      <p>Yes &mdash; it&rsquo;s the same Rust app compiled to WebAssembly, wired to a mock backend with fictional coworkers inspired by <em>The Office</em>.</p>
     </details>
     <details>
       <summary>Does this site track me?</summary>
-      <p>No cookies and no third-party scripts. We count visits with Plausible, which runs on our own server, stores no personal data and uses no cookies. Details in the <a href="/privacy">privacy policy</a>.</p>
+      <p>No cookies and no third-party scripts. Visits are counted with self-hosted Plausible, which stores no personal data. Details in the <a href="/privacy">privacy policy</a>.</p>
     </details>
   </section>
 
@@ -319,7 +316,7 @@ faro</pre>
   </ul>
   <p id="opt-out-note" class="opt-out-note" hidden>Analytics off in this browser.</p>
   <p>Built from <a href="{{source_url}}">faro {{commit}}</a> · <a href="https://github.com/harababurel/faro/blob/main/LICENSE">AGPL-3.0</a></p>
-  <p>Not affiliated with Signal or NBCUniversal; the demo&rsquo;s cast is a parody of <em>The Office</em>.</p>
+  <p>Not affiliated with Signal or NBCUniversal.</p>
 </footer>
 
 <script defer src="site.js"></script>
