@@ -234,6 +234,7 @@ fn prefixes_jump_into_a_category() {
             ItemKind::Conversation(bob()),
             ItemKind::Conversation(climbing()),
             ItemKind::Conversation(alice()),
+            ItemKind::Conversation(ConversationId::Direct(ME)),
         ]
     );
     press(&mut state, KeyCode::Backspace);

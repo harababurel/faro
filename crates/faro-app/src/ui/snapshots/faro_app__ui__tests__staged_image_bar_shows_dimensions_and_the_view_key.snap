@@ -3,9 +3,9 @@ source: crates/faro-app/src/ui/tests.rs
 expression: text
 ---
 ╭ Conversations ─────────────╮╭ Climbing 🧗 ───────────────────────────────────────────────────────╮
-│ ▾ Pinned                   ││ 16:40        You Yes! 7pm at the usual place 👍 ✓✓                 │
+│ ─ Pinned                   ││ 16:40        You Yes! 7pm at the usual place 👍 ✓✓                 │
 │     Bob                    ││                  👍 2  ❤️                                          │
-│ ▾ Recent                   ││ ───────────────────────────── Today ────────────────────────────── │
+│ ─ Recent                   ││ ───────────────────────────── Today ────────────────────────────── │
 │   # Climbing 🧗            ││ 17:20        Bob ▎ Alice 🌸: Anyone up for the wall on Thursday?   │
 │ ●   Alice 🌸             1 ││                  Count me in, I'll bring the spare harness         │
 │                            ││ 17:22            and chalk (edited)                                │

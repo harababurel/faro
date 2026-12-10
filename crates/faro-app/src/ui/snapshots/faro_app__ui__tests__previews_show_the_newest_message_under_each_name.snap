@@ -3,10 +3,10 @@ source: crates/faro-app/src/ui/tests.rs
 expression: "snapshot(&draw(&state, 100, 16))"
 ---
 ╭ Conversations ─────────────╮╭ Climbing 🧗 ───────────────────────────────────────────────────────╮
-│ ▾ Pinned                   ││ 17:50 Carol Bar… Route map from last time                          │
+│ ─ Pinned                   ││ 17:50 Carol Bar… Route map from last time                          │
 │     Bob              08:00 ││                  📎 route-map.jpg · 2.3 MB                         │
 │     ╰─ Draft: Bring the r… ││ ────────────────────────── new messages ────────────────────────── │
-│ ▾ Recent                   ││ 17:51            Also: the new overhang section opened last week   │
+│ ─ Recent                   ││ 17:51            Also: the new overhang section opened last week   │
 │   # Climbing 🧗      17:55 ││                  and apparently the grades are soft, so bring your │
 │     ╰─ Alice 🌸: Running … ││                  project shoes 🧗‍♀️🧗‍♂️ and maybe some tape for your   │
 │ ●   Alice 🌸         17:30 ││                  fingers.                                          │

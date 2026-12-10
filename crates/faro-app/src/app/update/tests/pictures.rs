@@ -102,7 +102,7 @@ fn nothing_is_fetched_unless_pictures_are_chosen() {
 #[test]
 fn missing_pictures_are_fetched_two_at_a_time_in_list_order() {
     let mut state = with_pictures();
-    let order: Vec<ConversationId> = state.conversations.iter().map(|c| c.id).collect();
+    let order: Vec<ConversationId> = state.visible_conversations().map(|c| c.id).collect();
     let on_disk = PathBuf::from("/data/pictures/x.pic");
     let effects = update(
         &mut state,

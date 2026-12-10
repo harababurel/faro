@@ -3,9 +3,9 @@ source: crates/faro-app/src/ui/tests.rs
 expression: "snapshot(&draw(&rounded(bubbles_state()), 100, 34))"
 ---
 ╭ Conversations ─────────────╮╭ Climbing 🧗 ───────────────────────────────────────────────────────╮
-│ ▾ Pinned                   ││                                                                    │
+│ ─ Pinned                   ││                                                                    │
 │     Bob                    ││  Carol Bartholomew-Smythe                                          │
-│ ▾ Recent                   ││ 🯮▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂🯭                                │
+│ ─ Recent                   ││ 🯮▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂▂🯭                                │
 │   # Climbing 🧗 …          ││ ▐ This message was deleted  17:40 ▌                                │
 │ ●   Alice 🌸             1 ││ 🯬🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🮂🯯                                │
 │                            ││                                                                    │

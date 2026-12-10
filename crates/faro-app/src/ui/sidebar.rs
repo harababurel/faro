@@ -298,7 +298,7 @@ fn rows(state: &State, view: &View<'_>, width: usize) -> Vec<Row> {
     let mut rows = Vec::with_capacity(listed.len() + 6);
     if archive {
         rows.push(Row::one(
-            Line::from(Span::styled(" ◂ Chats", Style::new().fg(theme.accent))),
+            Line::from(Span::styled(" ‹ Chats", Style::new().fg(theme.accent))),
             SidebarRow::SwitchView,
         ));
     }
@@ -327,11 +327,11 @@ fn rows(state: &State, view: &View<'_>, width: usize) -> Vec<Row> {
         .count();
     if !archive && elsewhere > 0 {
         let label = if requests == 0 {
-            " ▸ Archive"
+            " › Archive"
         } else if requests == elsewhere {
-            " ▸ Requests"
+            " › Requests"
         } else {
-            " ▸ Requests & archive"
+            " › Requests & archive"
         };
         rows.push(Row::label("", theme.muted()));
         rows.push(Row::one(
@@ -347,13 +347,13 @@ fn rows(state: &State, view: &View<'_>, width: usize) -> Vec<Row> {
 
 fn section_label(section: Section) -> &'static str {
     match section {
-        Section::Pinned => " ▾ Pinned",
-        Section::Recent => " ▾ Recent",
-        Section::Request => " ▾ Message requests",
-        Section::Archived => " ▾ Archived",
-        Section::Hidden => " ▾ Hidden until a message",
-        Section::NotAllowed => " ▾ Not on the allowlist",
-        Section::Blocked => " ▾ Blocked",
+        Section::Pinned => " ─ Pinned",
+        Section::Recent => " ─ Recent",
+        Section::Request => " ─ Message requests",
+        Section::Archived => " ─ Archived",
+        Section::Hidden => " ─ Hidden until a message",
+        Section::NotAllowed => " ─ Not on the allowlist",
+        Section::Blocked => " ─ Blocked",
     }
 }
 

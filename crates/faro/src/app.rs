@@ -81,9 +81,8 @@ pub async fn load_directory<B: Backend>(backend: &B, store: &Store) -> anyhow::R
         Ok(timers) => store.upsert_disappearing_timers(timers).await?,
         Err(error) => tracing::warn!(%error, "reading disappearing timers failed"),
     }
-    let known: Vec<ConversationId> = groups
-        .iter()
-        .map(|g| ConversationId::Group(g.id))
+    let known: Vec<ConversationId> = std::iter::once(ConversationId::Direct(account.service_id))
+        .chain(groups.iter().map(|g| ConversationId::Group(g.id)))
         .chain(
             contacts
                 .iter()

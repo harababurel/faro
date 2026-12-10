@@ -3,16 +3,16 @@ source: crates/faro-app/src/ui/tests.rs
 expression: "snapshot(&draw(&with_palette(\"@\"), 100, 20))"
 ---
 ╭ Conversations ─────────────╮╭ Climbing 🧗 ───────────────────────────────────────────────────────╮
-│ ▾ Pinned                   ││ 17:20        Bob ▎ Alice 🌸: Anyone up for the wall on Thursday?   │
+│ ─ Pinned                   ││ 17:20        Bob ▎ Alice 🌸: Anyone up for the wall on Thursday?   │
 │     Bob                    ││                  Count me in, I'll bring the spare harness         │
-│ ▾ Recent  ╭ Chats ───────────────────────────────────────────────────────────────────╮           │
+│ ─ Recent  ╭ Chats ───────────────────────────────────────────────────────────────────╮           │
 │   # Climbi│ ›                                                                 ← back │           │
 │ ●   Alice │──────────────────────────────────────────────────────────────────────────│           │
 │           │▌  Bob                                                             pinned │           │
 │           │ # Climbing 🧗                                                       open │────────── │
 │           │   Alice 🌸                                                      1 unread │ast week   │
-│           ╰──────────────────────────────────────────────────────────────────────────╯bring your │
-│                            ││                  project shoes 🧗‍♀️🧗‍♂️ and maybe some tape for your   │
+│           │   Note to self                                                           │bring your │
+│           ╰──────────────────────────────────────────────────────────────────────────╯for your   │
 │                            ││                  fingers.                                          │
 │                            ││ 17:54        You On my way ✓                                       │
 │                            ││ 17:55   Alice 🌸 Running 10 min late 🙈                            │

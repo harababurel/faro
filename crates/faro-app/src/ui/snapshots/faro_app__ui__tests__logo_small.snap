@@ -3,9 +3,9 @@ source: crates/faro-app/src/ui/tests.rs
 expression: "snapshot(&draw(&logo_state(), 100, 20))"
 ---
 ╭ Conversations ─────────────╮╭────────────────────────────────────────────────────────────────────╮
-│ ▾ Pinned                   ││                                                                    │
+│ ─ Pinned                   ││                                                                    │
 │     Bob                    ││                                                                    │
-│ ▾ Recent                   ││          ▄█▄                                                       │
+│ ─ Recent                   ││          ▄█▄                                                       │
 │ ● # Climbing 🧗          2 ││          ███                                                       │
 │ ●   Alice 🌸             1 ││         ▀▀▀▀▀                                                      │
 │                            ││          ███      faro                                             │

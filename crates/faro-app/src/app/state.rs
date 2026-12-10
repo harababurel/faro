@@ -1018,7 +1018,7 @@ pub enum SidebarRow {
     /// A section header or a note.
     Label,
     Conversation(ConversationId),
-    /// "▸ Archive" / "◂ Chats": switches the list.
+    /// "› Archive" / "‹ Chats": switches the list.
     SwitchView,
 }
 

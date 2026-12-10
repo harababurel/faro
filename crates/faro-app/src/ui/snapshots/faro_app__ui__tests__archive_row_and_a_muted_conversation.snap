@@ -3,12 +3,12 @@ source: crates/faro-app/src/ui/tests.rs
 expression: "snapshot(&draw(&state, 120, 16))"
 ---
 ╭ Conversations ─────────────╮╭ Alice 🌸 ──────────────────────────────────────────────────╮╭ Info ────────────────────╮
-│ ▾ Pinned                   ││                          Loading…                          ││ Alice 🌸                 │
+│ ─ Pinned                   ││                          Loading…                          ││ Alice 🌸                 │
 │     Bob                    ││                                                            ││ Direct message           │
-│ ▾ Recent                   ││                                                            ││                          │
+│ ─ Recent                   ││                                                            ││                          │
 │     Alice 🌸             ⊘ ││                                                            ││ Notifications            │
 │                            ││                                                            ││ Muted                    │
-│ ▸ Archive (1)              ││                                                            ││                          │
+│ › Archive (1)              ││                                                            ││                          │
 │                            ││                                                            ││                          │
 │                            ││                                                            ││                          │
 │                            ││                                                            ││                          │

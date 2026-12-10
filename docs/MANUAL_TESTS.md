@@ -41,9 +41,9 @@ Terminal matrix (DESIGN §15): kitty, WezTerm, Ghostty, iTerm2, Alacritty, foot;
 - [ ] **Copy:** `y` copies the message text: paste it in another app on your *local* machine, both directly and over SSH. Under tmux this needs `set -g set-clipboard on`.
 - [ ] **Links:** send yourself a message with a link (e.g. `see https://signal.org.`), select it, press `o`: locally the browser opens on the link without the full stop; over SSH it's copied instead (footer says so). A message with two links shows a menu.
 - [ ] **Menu:** `Enter` on a message (or right-click) shows the action menu above it; `↑↓` + `Enter` or the letter shortcuts work; `Esc` or a click closes it. On a failed message ("! not sent"), the menu offers "Retry sending" first.
-- [ ] **Pin:** `Tab` to the sidebar, `p` pins the highlighted conversation under "▾ Pinned" (footer: "Pinned (Alt+N opens it)"); pin a second one, then `K`/`J` reorder them. `Alt+1`/`Alt+2` open them from the input (on macOS this needs Option as Alt). Under tmux, check `Alt+digit` isn't taken by your tmux config (`bind -n M-1` etc.).
+- [ ] **Pin:** `Tab` to the sidebar, `p` pins the highlighted conversation under "─ Pinned" (footer: "Pinned (Alt+N opens it)"); pin a second one, then `K`/`J` reorder them. `Alt+1`/`Alt+2` open them from the input (on macOS this needs Option as Alt). Under tmux, check `Alt+digit` isn't taken by your tmux config (`bind -n M-1` etc.).
 - [ ] **Hide:** `h` hides the open conversation and the next one opens; it shows up again in the list as soon as a demo message arrives in it.
-- [ ] **Archive:** `a` archives; the list ends with "▸ Archive (N)". `A` (or clicking that row) shows the archive with "Archived" and "Hidden until a message" sections and a "◂ Chats" row at the top; `a`/`h` there bring a conversation back. New messages don't unarchive.
+- [ ] **Archive:** `a` archives; the list ends with "› Archive (N)". `A` (or clicking that row) shows the archive with "Archived" and "Hidden until a message" sections and a "‹ Chats" row at the top; `a`/`h` there bring a conversation back. New messages don't unarchive.
 - [ ] **Mute:** `m` opens the mute picker next to the conversation; `1`–`5` or arrows + `Enter`. The conversation turns dim (name, dot and count) and drops out of the footer's unread total; `Alt+I` shows "Muted until …". `m` again unmutes. Check the dim colour still reads well.
 - [ ] **Allowlist:** `l` on two conversations, then `L`: the title says "Conversations · allowlist" and only those (plus pinned ones) remain; the rest are in the archive under "Not on the allowlist". Quit and restart: still in allowlist mode. `L` again turns it off.
 - [ ] **Conversation menu:** `Space` in the sidebar, or right-clicking a conversation (without opening it), shows its menu beside the list; the letter shortcuts work (including `h`, which in menus is Hide, not a move).
@@ -705,10 +705,12 @@ Notes (version, OS, what went wrong):
 
 ## Sending attachments after the uploadLength fix (D159)
 
-- [ ] **Picture:** send a picture (palette › Send a file…, or paste its path) to an allowed chat; it's delivered and shows on the phone.
+- [x] **Picture:** send a picture (palette › Send a file…, or paste its path) to an allowed chat; it's delivered and shows on the phone.
 - [ ] **Other files and voice:** a non-picture file is delivered too; a large one (tens of MB) still uploads.
 
 Notes (version, OS, what went wrong):
+
+- 2026-12-10, owner, iPad Pro Blink Shell → ssh → tmux (personal account): sent a file via `Ctrl+P` › *Send a file…* to Note to self; delivered and shown on phone.
 
 ## Profile pictures: spike (D160)
 
@@ -779,12 +781,14 @@ Notes (version, OS, terminal, what went wrong):
 
 ## Disappearing messages (D165)
 
-- [ ] **Header & Info sidebar (`Alt+I`):** in a chat with disappearing messages enabled on Signal (or after setting a timer in `faro`), the conversation header shows `· ◷ <timer>` after the title and `Alt+I` Info shows a `Disappearing messages` section (`◷ <timer>`).
-- [ ] **Set timer from `faro`:** in a direct chat, open `Space` (conversation menu) or `Ctrl+P` › *Disappearing messages…*: choose an interval (e.g. *5 minutes* or *1 hour*) or *Off*. The header updates immediately and the peer's Signal app reflects the new disappearing-message timer.
-- [ ] **Outgoing inheritance:** send a message from `faro` in a chat with an active disappearing timer: the message shows `◷` (and `◷ <remaining>` when selected), `i` (*Message info*) shows `Disappears: in <remaining> (<timestamp>)`, and on the recipient's phone the message also has the disappearing-message timer.
+- [x] **Header & Info sidebar (`Alt+I`):** in a chat with disappearing messages enabled on Signal (or after setting a timer in `faro`), the conversation header shows `· ◷ <timer>` after the title and `Alt+I` Info shows a `Disappearing messages` section (`◷ <timer>`).
+- [x] **Set timer from `faro`:** in a direct chat, open `Space` (conversation menu) or `Ctrl+P` › *Disappearing messages…*: choose an interval (e.g. *5 minutes* or *1 hour*) or *Off*. The header updates immediately and the peer's Signal app reflects the new disappearing-message timer.
+- [x] **Outgoing inheritance:** send a message from `faro` in a chat with an active disappearing timer: the message shows `◷` (and `◷ <remaining>` when selected), `i` (*Message info*) shows `Disappears: in <remaining> (<timestamp>)`, and on the recipient's phone the message also has the disappearing-message timer.
 - [ ] **Countdown starts on read & full sweep:** receive a disappearing message (e.g. a 30-second or 5-minute timer set from the phone) while another chat is open or the terminal is unfocused: its countdown does not start until you view the message (or read it on your phone). Once the timer runs out, the message disappears automatically from the screen, from `faro.db`, from `<data dir>/attachments/` (if it had a downloaded attachment), and does not reappear after restarting `faro`.
 
 Notes (version, OS, terminal, what went wrong):
+
+- 2026-12-10, owner, iPad Pro Blink Shell → ssh → tmux (personal account): set 5-minute timer from `faro` in a 1:1 chat, synced to phone (`"You set disappearing message time to 5 minutes."`), `Alt+I` Info and `i` Message info countdown (`Disappears: in 3m (2026-12-10 10:35:07)`) passed, and the message automatically disappeared on both `faro` and phone at expiry; disabled timer cleanly afterwards. Incoming-unread-hold sweep still unchecked.
 
 ## Quote thread lens (D166)
 
@@ -799,12 +803,14 @@ Notes (version, OS, terminal, what went wrong):
 
 ## System lines for groups, timers and calls (D167)
 
-- [ ] **Disappearing timer changes:** in a direct chat (or from your phone), change the disappearing-message timer (e.g. `Space` › *Disappearing messages…* › *1 hour*, then *Off*): a muted system line (`◷ You set disappearing messages to 1h` / `◷ <Name> turned off disappearing messages`) appears in the timeline (centered with `· HH:MM` in Bubbles layout, `* ◷ …` in IRC layout) and in the sidebar preview (`╰─ ◷ …` without a redundant `You:` prefix).
+- [x] **Disappearing timer changes:** in a direct chat (or from your phone), change the disappearing-message timer (e.g. `Space` › *Disappearing messages…* › *1 hour*, then *Off*): a muted system line (`◷ You set disappearing messages to 1h` / `◷ <Name> turned off disappearing messages`) appears in the timeline (centered with `· HH:MM` in Bubbles layout, `* ◷ …` in IRC layout) and in the sidebar preview (`╰─ ◷ …` without a redundant `You:` prefix).
 - [ ] **Group renames & member joins/leaves:** in a test group, rename the group or add/remove a member from your phone while `faro` is running: `faro` appends a muted system line (`<Name> named the group "<Title>"`, `<Name> added <Member>`, `<Member> left the group`).
 - [ ] **Voice, video & group calls:** place a voice or video call to or from the test account and let it ring then hang up (or answer it on the phone): `faro` shows a transient footer notice while ringing (`☎ Incoming voice call from <Name>`) and a timeline entry (`☎ Incoming voice call from <Name>`), which updates in place to `☎ Missed voice call` / `☎ Answered voice call` / `☎ Outgoing voice call` when the call ends, without incrementing the conversation's unread count or ringing the message bell.
 - [ ] **Selection & actions (`y`, `i`):** select a system line in the message pane and press `Enter`: the menu offers only *Copy text* (`y`) and *Message info* (`i`, showing `Event:`); pressing `r`, `+`, `e`, `D`, or `f` does nothing.
 
 Notes (version, OS, terminal, what went wrong):
+
+- 2026-12-10, owner, iPad Pro Blink Shell → ssh → tmux (personal account): disappearing timer system lines (5m and Off) passed.
 
 ## Encryption at rest and auto-lock (D168)
 
@@ -819,9 +825,9 @@ Notes (version, OS, terminal, what went wrong):
 
 ## Message requests and blocking (D176)
 
-- [ ] **Quarantine & privacy guards:** receive a message from an unknown Signal account (not in contacts, no prior outgoing messages): it does not ring the bell or desktop notification, does not appear in `Chats`, and the bottom switch row in the sidebar shows `▸ Requests (1)` (or `▸ Requests & archive (N)`). Press `A` to open the archive view: the conversation is listed under `▾ Message requests` with `?` at the right edge. Open it and type in the input box without pressing `Enter`: the input banner shows `? Message request  y accept · D delete · b block · ! spam`, `Alt+I` Info shows `Notifications: Silenced (request)`, and the sender's phone receives neither read receipts nor typing indicators nor automatic attachment downloads.
+- [ ] **Quarantine & privacy guards:** receive a message from an unknown Signal account (not in contacts, no prior outgoing messages): it does not ring the bell or desktop notification, does not appear in `Chats`, and the bottom switch row in the sidebar shows `› Requests (1)` (or `› Requests & archive (N)`). Press `A` to open the archive view: the conversation is listed under `─ Message requests` with `?` at the right edge. Open it and type in the input box without pressing `Enter`: the input banner shows `? Message request  y accept · D delete · b block · ! spam`, `Alt+I` Info shows `Notifications: Silenced (request)`, and the sender's phone receives neither read receipts nor typing indicators nor automatic attachment downloads.
 - [ ] **Accept (`y` or reply):** press `y` in the sidebar (or choose *Accept request* in `Space` / `Ctrl+P`, or send a reply): the conversation moves to `Chats`, held read receipts are sent to the peer, and Signal on your phone marks the request accepted.
-- [ ] **Block / Unblock (`b`) & send guard:** press `b` on a conversation (or choose *Block* in `Space` / `Ctrl+P`): it moves to `▾ Blocked` in the archive view with `⊘` at the right edge, and Signal on your phone shows the conversation as blocked. Open the blocked conversation and press `Enter` on text in the input box: `faro` refuses to send with a warning (`Conversation is blocked — unblock before sending`) and shows `⊘ Conversation is blocked — unblock to send` above the input. Press `b` again (or unblock on your phone): the conversation is unblocked and returns to `Chats`.
+- [ ] **Block / Unblock (`b`) & send guard:** press `b` on a conversation (or choose *Block* in `Space` / `Ctrl+P`): it moves to `─ Blocked` in the archive view with `⊘` at the right edge, and Signal on your phone shows the conversation as blocked. Open the blocked conversation and press `Enter` on text in the input box: `faro` refuses to send with a warning (`Conversation is blocked — unblock before sending`) and shows `⊘ Conversation is blocked — unblock to send` above the input. Press `b` again (or unblock on your phone): the conversation is unblocked and returns to `Chats`.
 - [ ] **Delete (`D`) & Block and report spam (`!`):** on a message request, press `D` (*Delete conversation*) or `!` (*Block & report spam*): the conversation's messages and downloaded attachments are deleted locally, the action syncs to your phone, and restarting `faro` does not resurrect the deleted messages.
 
 Notes (version, OS, terminal, what went wrong):
@@ -830,12 +836,12 @@ Notes (version, OS, terminal, what went wrong):
 
 - [x] **Demo styled messages & spoilers:** run `faro demo` and open *Scranton Branch* or *Jim Halpert*: Dwight's fire-drill announcement renders `ATTENTION.` in bold and `1500 hours` in secondary-coloured monospace; Jim's message renders its spoiler span masked as `░░░░░░░░░░░░░` in muted text, and the sidebar preview also masks the spoiler as `░` without leaking it.
 - [x] **Reveal & hide spoilers (`S` / `v` / menu):** select a message containing a spoiler (`↑` or click) and press `S` (or `v`, or `Enter` › *Reveal spoilers*): the `░` mask is replaced by the underlined spoiler text; press `S` again (or *Hide spoilers*) to re-mask it.
-- [ ] **Compose & send text styles (`Alt+Shift+B`, `Alt+Shift+I`, `Alt+Shift+X`, `Alt+Shift+M`, `Alt+Shift+S`):** in the input box, press `Alt+Shift+B` (bold), `Alt+Shift+I` (italic), `Alt+Shift+X` (strikethrough), `Alt+Shift+M` (monospace), or `Alt+Shift+S` (spoiler) either before typing (an active badge `bold · mono …` appears on the bottom-right of the input border) or while the cursor touches a word: the word renders with that style live in the input box. Send the message (`Enter`): the styles render in the timeline, survive a restart (`faro.db`), preserve across message edits (`e`), and arrive on linked Signal devices as native Signal `BodyRange` formatting.
+- [x] **Compose & send text styles (`Alt+Shift+B`, `Alt+Shift+I`, `Alt+Shift+X`, `Alt+Shift+M`, `Alt+Shift+S`):** in the input box, press `Alt+Shift+B` (bold), `Alt+Shift+I` (italic), `Alt+Shift+X` (strikethrough), `Alt+Shift+M` (monospace), or `Alt+Shift+S` (spoiler) either before typing (an active badge `bold · mono …` appears on the bottom-right of the input border) or while the cursor touches a word: the word renders with that style live in the input box. Send the message (`Enter`): the styles render in the timeline, survive a restart (`faro.db`), preserve across message edits (`e`), and arrive on linked Signal devices as native Signal `BodyRange` formatting.
 
 Notes (version, OS, terminal, what went wrong):
 
 - 2026-12-08, owner, kitty → ssh → tmux (demo): sending a spoiler, revealing/re-masking with `S`, and monospace coloring passed. Found keybinding conflicts in `tmux` (`Ctrl+I` arrived as `Tab`/`FocusNext`, `Ctrl+B` caught by `tmux` prefix) — moved formatting bindings to `Alt+Shift+B/I/X/M/S` and restored readline `Ctrl+E`/`Ctrl+U` (`89fa7f7`).
-- 2026-12-10, owner, iPad Pro Blink Shell → ssh → tmux (`demo --fresh`): Jim's seeded spoiler, `Alt+Shift+B/I/X/M/S` compose/send/render, restored `Ctrl+E`/`Ctrl+U`, and lowercase `Alt+i`/`Alt+s` all passed (after setting Blink Option › Left as modifier = Esc). Native Signal `BodyRange` delivery to linked phone still to check in Part B. Also observed Blink (`hterm`) shifting Devanagari rows left by the number of `Mc` vowel signs (`ा`, `ि`, `ी`, `ो`) even though `tmux capture-pane` is aligned; documented in `docs/TERMINALS.md`.
+- 2026-12-10, owner, iPad Pro Blink Shell → ssh → tmux (`demo --fresh` + real Signal Note to self): Jim's seeded spoiler, `Alt+Shift+B/I/X/M/S` compose/send/render, restored `Ctrl+E`/`Ctrl+U`, lowercase `Alt+i`/`Alt+s`, and native Signal `BodyRange` delivery to Signal on phone all passed (after setting Blink Option › Left as modifier = Esc). Also observed Blink (`hterm`) shifting Devanagari rows left by the number of `Mc` vowel signs (`ा`, `ि`, `ी`, `ो`) even though `tmux capture-pane` is aligned; documented in `docs/TERMINALS.md`.
 
 ## Standalone bubble height & overlay image clipping
 

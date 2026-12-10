@@ -443,7 +443,7 @@ fn allowlist_mode_shows_in_the_title() {
     sidebar_keys(&mut state, &[Char('l'), Char('L')]);
     let text = snapshot(&draw(&state, 100, 14));
     assert!(text.contains("Conversations · allowlist"), "{text}");
-    assert!(text.contains("▸ Archive (1)"), "{text}");
+    assert!(text.contains("› Archive (1)"), "{text}");
 }
 
 /// D96: `#` before groups, and at the right edge (after any unread count)
@@ -2634,14 +2634,14 @@ fn message_request_and_blocked_banners_and_sidebar_sections() {
         AppEvent::Backend(BackendEvent::Message(incoming)),
     );
 
-    // Main Chats view shows `▸ Requests (1)` at the bottom of the sidebar.
+    // Main Chats view shows `› Requests (1)` at the bottom of the sidebar.
     let chats_text = snapshot(&draw(&state, 120, 24));
     assert!(
-        chats_text.contains("▸ Requests (1)"),
+        chats_text.contains("› Requests (1)"),
         "Chats view should show Requests switch row:\n{chats_text}"
     );
 
-    // Open the request in Archive view: shows `▾ Message requests`, `?` marker, and request banner.
+    // Open the request in Archive view: shows `─ Message requests`, `?` marker, and request banner.
     state.list.view = SidebarView::Archive;
     update(
         &mut state,
@@ -2653,7 +2653,7 @@ fn message_request_and_blocked_banners_and_sidebar_sections() {
     crate::app::update::open_conversation(&mut state, request_conv);
     let archive_text = snapshot(&draw(&state, 120, 24));
     assert!(
-        archive_text.contains("▾ Message requests"),
+        archive_text.contains("─ Message requests"),
         "Archive view should show Message requests header:\n{archive_text}"
     );
     assert!(
@@ -2665,7 +2665,7 @@ fn message_request_and_blocked_banners_and_sidebar_sections() {
         "Info pane should show silenced status:\n{archive_text}"
     );
 
-    // Block Alice: shows `▾ Blocked` and blocked banner when opened.
+    // Block Alice: shows `─ Blocked` and blocked banner when opened.
     let alice_conv = ConversationId::Direct(fixtures::ALICE);
     if let Some(alice_summary) = state.conversations.iter_mut().find(|c| c.id == alice_conv) {
         alice_summary.state.blocked = true;
@@ -2673,7 +2673,7 @@ fn message_request_and_blocked_banners_and_sidebar_sections() {
     crate::app::update::open_conversation(&mut state, alice_conv);
     let blocked_text = snapshot(&draw(&state, 120, 24));
     assert!(
-        blocked_text.contains("▾ Blocked"),
+        blocked_text.contains("─ Blocked"),
         "Archive view should show Blocked header:\n{blocked_text}"
     );
     assert!(

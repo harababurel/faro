@@ -3,9 +3,9 @@ source: crates/faro-app/src/ui/tests.rs
 expression: "snapshot(&draw(&with_palette(\"?\"), 100, 26))"
 ---
 ╭ Conversations ─────────────╮╭ Climbing 🧗 ───────────────────────────────────────────────────────╮
-│ ▾ Pinned                   ││                                                                    │
+│ ─ Pinned                   ││                                                                    │
 │     Bob                    ││ ─────────────────────────── Yesterday ──────────────────────────── │
-│ ▾ Recent                   ││ 16:30   Alice 🌸 Anyone up for the wall on Thursday?               │
+│ ─ Recent                   ││ 16:30   Alice 🌸 Anyone up for the wall on Thursday?               │
 │   # Climbi╭ Keys ────────────────────────────────────────────────────────────────────╮           │
 │ ●   Alice │ ›                                                                 ← back │           │
 │           │──────────────────────────────────────────────────────────────────────────│────────── │

@@ -3,9 +3,9 @@ source: crates/faro-app/src/ui/tests.rs
 expression: "snapshot(&draw(&state, 120, 32))"
 ---
 ╭ Conversations ─────────────╮╭ Climbing 🧗 ───────────────────────────────────────────────╮╭ Info ────────────────────╮
-│ ▾ Pinned                   ││                                                            ││ Climbing 🧗              │
+│ ─ Pinned                   ││                                                            ││ Climbing 🧗              │
 │     Bob                    ││                                                            ││ Group · 4 members        │
-│ ▾ Recent                   ││                                                            ││                          │
+│ ─ Recent                   ││                                                            ││                          │
 │   # Climbing 🧗 …          ││                                                            ││ Members                  │
 │ ●   Alice 🌸             1 ││                                                            ││ You                      │
 │                            ││                                                            ││ Alice 🌸                 │

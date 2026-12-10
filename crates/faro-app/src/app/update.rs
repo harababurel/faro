@@ -9,7 +9,7 @@ use faro_core::domain::{
     CallState, ConnectionState, ConversationId, Direction, Message, MessageBody, MessageRef,
     ServiceId, SystemEvent, TypingState,
 };
-use faro_core::store::{ConversationState, ConversationSummary};
+use faro_core::store::{ConversationState, ConversationSummary, Profile};
 use std::time::Duration;
 
 use faro_core::rt::Instant;
@@ -19,9 +19,9 @@ use super::input::Input;
 use super::keymap;
 use super::state::Terminal;
 use super::state::{
-    Anchor, DRAFT_SAVE_DELAY, EmojiMode, Focus, Geometry, LockScreen, Notice, OpenConversation,
-    Popup, RestoringSession, Selection, SessionRecord, SidebarScroll, SinceYouLeft, State,
-    TYPING_TIMEOUT, Typist, sort_conversations,
+    Anchor, DRAFT_SAVE_DELAY, EmojiMode, Focus, Geometry, Guard, LockScreen, Notice,
+    OpenConversation, Popup, RestoringSession, Selection, SessionRecord, SidebarScroll,
+    SinceYouLeft, State, TYPING_TIMEOUT, Typist, sort_conversations,
 };
 use super::timeline;
 
@@ -870,6 +870,22 @@ fn on_loaded(
     recent_reactions: Vec<String>,
 ) -> Vec<Effect> {
     selection::on_recent_reactions_loaded(state, recent_reactions);
+    let self_chat = ConversationId::Direct(state.me);
+    if state.profile == Profile::Signal
+        && state.guard == Guard::Off
+        && !conversations.iter().any(|c| c.id == self_chat)
+    {
+        conversations.push(ConversationSummary {
+            id: self_chat,
+            title: None,
+            phone: None,
+            last_activity: None,
+            last_message: None,
+            unread: 0,
+            disappearing_timer: None,
+            state: ConversationState::default(),
+        });
+    }
     sort_conversations(&mut conversations);
     state.conversations = conversations;
     state.recount_names();

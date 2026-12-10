@@ -402,6 +402,40 @@ fn our_own_chat_without_a_name_is_note_to_self() {
 }
 
 #[test]
+fn signal_profile_seeds_note_to_self_in_conversations_when_unguarded() {
+    let mut state = State::new(ME, fixtures::contacts(), fixtures::groups());
+    update(
+        &mut state,
+        AppEvent::Loaded {
+            conversations: fixtures::summaries(),
+            last_open: None,
+            recent_reactions: vec![],
+        },
+    );
+    let self_chat = ConversationId::Direct(ME);
+    assert!(
+        state.summary(self_chat).is_some(),
+        "Note to self should be seeded for Signal accounts so Ctrl+P > Chats can open it"
+    );
+    assert_eq!(state.conversation_title(self_chat), "Note to self");
+    // Empty Note to self stays out of the sidebar until opened, pinned, or messaged.
+    assert!(state.visible_conversations().all(|c| c.id != self_chat));
+
+    // With an allowlist guard, Note to self isn't seeded unless the store already has it.
+    let mut guarded = State::new(ME, fixtures::contacts(), fixtures::groups());
+    guarded.guard = crate::app::state::Guard::On;
+    update(
+        &mut guarded,
+        AppEvent::Loaded {
+            conversations: fixtures::summaries(),
+            last_open: None,
+            recent_reactions: vec![],
+        },
+    );
+    assert!(guarded.summary(self_chat).is_none());
+}
+
+#[test]
 fn a_contact_update_without_a_name_keeps_the_known_one() {
     let mut state = loaded_state();
     let known = state.person_name(ALICE);
