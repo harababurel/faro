@@ -47,6 +47,10 @@ async fn latest() -> Result<Release, String> {
     // libsignal-service installs the same provider when it connects; install
     // it here too in case update checks run first.
     if rustls::crypto::CryptoProvider::get_default().is_none() {
+        #[expect(
+            deprecated,
+            reason = "libsignal-service uses rustls's ring provider; switching to aws-lc-rs would add native build dependencies"
+        )]
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
     let client = reqwest::Client::builder()
