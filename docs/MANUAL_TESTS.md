@@ -738,11 +738,13 @@ Turn them on: `Ctrl+P` › Settings › Conversations › Previews on, Avatars "
 - [ ] **Test account (kitty → ssh → tmux):** chats with people who have a profile picture show it; groups with a picture show theirs; people and groups without one keep initials. Your own Note to self shows your picture.
 - [ ] **Only when asked:** with Avatars "off" or "initials", `<data dir>/pictures/` stays empty (nothing is fetched).
 - [ ] **Allowlist:** with `--allowlist`, chats off the list get no picture (and the log has no errors beyond "not allowed").
-- [ ] **Refresh:** change a test contact's (or a group's) picture on the phone; faro keeps the old one. Quit faro, run `faro refresh-pictures` (with the same `--data-dir` if you use one): it says how many it forgot. Start faro: the new picture appears; names may show as numbers for a moment, then come back.
+- [x] **Refresh:** change a test contact's (or a group's) picture on the phone; faro keeps the old one. Quit faro, run `faro refresh-pictures` (with the same `--data-dir` if you use one): it says how many it forgot. Start faro: the new picture appears; names may show as numbers for a moment, then come back.
 - [ ] **Offline start:** start faro with the network off: initials; when the network comes back, the pictures arrive without a restart.
 - [ ] **Files:** `ls -l <data dir>/pictures`: `0600` files in a `0700` folder, `.pic` for pictures and empty `.none` for chats without one.
 
 Notes (version, OS, terminal, what went wrong):
+
+- 2026-12-10, owner, orion: `faro --data-dir /tmp/faro-enc-test refresh-pictures` cleanly cleared 5 saved pictures, 8 profiles, 4 profile pictures, and 1 group picture.
 
 ## Previews and pictures by default (D162)
 
@@ -814,14 +816,15 @@ Notes (version, OS, terminal, what went wrong):
 
 ## Encryption at rest and auto-lock (D168)
 
-- [ ] **Encrypt & unlock (`faro encrypt`):** quit `faro` and run `faro encrypt` (with `--data-dir <dir>` if testing on a scratch copy): it prompts twice for a passphrase, encrypts `faro.db`, `presage.db`, `attachments/`, and `pictures/`, and writes `<data dir>/vault.json`. Verify `head -c 8 <data dir>/attachments/*` shows `FAROENC1` and `sqlite3 <data dir>/faro.db "SELECT count(*) FROM messages;"` fails with `file is not a database`. Start `faro`: a centered passphrase card prompts for your passphrase; a wrong passphrase shows `Wrong passphrase`, and the right one opens your conversations, inline images, avatars, and voice notes normally.
+- [x] **Encrypt & unlock (`faro encrypt`):** quit `faro` and run `faro encrypt` (with `--data-dir <dir>` if testing on a scratch copy): it prompts twice for a passphrase, encrypts `faro.db`, `presage.db`, `attachments/`, and `pictures/`, and writes `<data dir>/vault.json`. Verify `head -c 8 <data dir>/attachments/*` shows `FAROENC1` and `sqlite3 <data dir>/faro.db "SELECT count(*) FROM messages;"` fails with `file is not a database`. Start `faro`: a centered passphrase card prompts for your passphrase; a wrong passphrase shows `Wrong passphrase`, and the right one opens your conversations, inline images, avatars, and voice notes normally.
 - [ ] **Passphrase command (`[security] passphrase_command`):** set `passphrase_command = "printf '…'"` (or `secret-tool` / `security` / `pass`) under `[security]` in `config.toml`: `faro` unlocks automatically at startup without prompting.
-- [ ] **Rotate & decrypt (`faro passwd`, `faro decrypt`):** quit `faro` and run `faro passwd`: changing the passphrase finishes immediately without re-encrypting the databases or media files. Run `faro decrypt`: `faro.db`, `presage.db`, and all media files return to plaintext and `vault.json` is removed.
+- [x] **Rotate & decrypt (`faro passwd`, `faro decrypt`):** quit `faro` and run `faro passwd`: changing the passphrase finishes immediately without re-encrypting the databases or media files. Run `faro decrypt`: `faro.db`, `presage.db`, and all media files return to plaintext and `vault.json` is removed.
 - [ ] **Lock screen & auto-lock (`Alt+L`, `auto_lock_mins`):** press `Alt+L` (or `Ctrl+P` › *Lock screen*): the screen masks all conversations and messages behind the `faro locked` card (or prompts to set a session passphrase first if the directory is unencrypted), the window title reads `faro (locked)`, incoming messages are not marked read while locked, and entering the passphrase restores the exact view. Set `Ctrl+P` › Settings › Security › *Auto-lock after inactivity* to `1 min`: leaving `faro` idle for a minute locks the screen automatically.
 
 Notes (version, OS, terminal, what went wrong):
 
-- 2026-12-08, owner, kitty → ssh → tmux (demo): `Alt+L` lock screen, session passphrase setup, `faro demo (locked)` window title, wrong-passphrase rejection, and unlock passed. `faro encrypt` / `passwd` / `decrypt`, `passphrase_command`, and `auto_lock_mins` deferred to Part B (phone/scratch data-dir testing).
+- 2026-12-08, owner, kitty → ssh → tmux (demo): `Alt+L` lock screen, session passphrase setup, `faro demo (locked)` window title, wrong-passphrase rejection, and unlock passed.
+- 2026-12-10, owner, orion (scratch copy `/tmp/faro-enc-test`): `faro encrypt` (faro.db + presage.db + 455 media files), wrong-passphrase rejection, right-passphrase unlock, `faro passwd` instant rotation, and `faro decrypt` (456 media files back to plaintext) all passed. `passphrase_command` and `auto_lock_mins` idle trigger still unchecked.
 
 ## Message requests and blocking (D176)
 
@@ -868,8 +871,10 @@ Notes (version, OS, terminal, what went wrong):
 
 - [ ] **A known name stays:** with a group whose members aren't in your phone's contacts, let one of them send a message after faro starts: their profile name stays (it used to turn into 8 hex characters until the next start).
 - [ ] **Someone joins a group while faro runs:** add a person to a group from the phone: within a few seconds their messages, mentions and the member list show their profile name, without a restart.
-- [ ] **People outside the address book (D179):** people you chat with who aren't in the phone's contacts show their Signal profile name a few seconds after faro connects (first run after the update; later starts have them at once), not 8 hex characters. The log has `read contacts from Signal's storage`.
-- [ ] **Quiet groups (D179):** a group nobody has written in since `faro link` appears in the list a few seconds after faro connects, with its name and members. The log has `groups from Signal's storage are up to date added=N`.
+- [x] **People outside the address book (D179):** people you chat with who aren't in the phone's contacts show their Signal profile name a few seconds after faro connects (first run after the update; later starts have them at once), not 8 hex characters. The log has `read contacts from Signal's storage`.
+- [x] **Quiet groups (D179):** a group nobody has written in since `faro link` appears in the list a few seconds after faro connects, with its name and members. The log has `groups from Signal's storage are up to date added=N`.
 - [ ] **Nicknames from Signal (D179):** give someone a nickname in the Signal app on the phone, restart faro: the nickname shows in the list, in groups and in mentions. A nickname set in faro still wins.
 
 Notes (version, OS, terminal, what went wrong):
+
+- 2026-12-10, owner, iPad Pro Blink Shell → ssh → tmux (personal account): no 8-character hex IDs shown; `faro.log` confirmed `read contacts from Signal's storage contacts=23 groups=1` and `groups from Signal's storage are up to date added=0`. Also fixed missing `Note to self` seeding (`df44e9d`).
