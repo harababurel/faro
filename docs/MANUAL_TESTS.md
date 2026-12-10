@@ -681,14 +681,16 @@ Notes (version, OS, what went wrong):
 ## Resizing the conversation list (D156)
 
 - [ ] **Unchanged by default:** after upgrading, the list is 30 columns wide as before and `config.toml` has no `sidebar_width` line.
-- [ ] **Drag:** hover the line between the list and the chat: the list's border lights up. Press and drag right and left: the list follows the mouse smoothly (directly and inside tmux, and over SSH), never narrower than 20 columns or so wide that the chat gets under 40. Release: the footer says "Conversation list: N columns" and `config.toml` gets `sidebar_width = N`. Restart: the width is kept.
+- [x] **Drag:** hover the line between the list and the chat: the list's border lights up. Press and drag right and left: the list follows the mouse smoothly (directly and inside tmux, and over SSH), never narrower than 20 columns or so wide that the chat gets under 40. Release: the footer says "Conversation list: N columns" and `config.toml` gets `sidebar_width = N`. Restart: the width is kept.
 - [ ] **A click isn't a resize:** clicking the border without moving changes nothing; clicking inside the list still opens conversations; text selection and scrolling elsewhere work as before.
-- [ ] **Keys:** `Alt+.` widens and `Alt+,` narrows by 2 columns; at either end the footer says it can't go further; with the list hidden (`Alt+S`) it says so.
+- [x] **Keys:** `Alt+.` widens and `Alt+,` narrows by 2 columns; at either end the footer says it can't go further; with the list hidden (`Alt+S`) it says so.
 - [ ] **Palette:** `Ctrl+P` › Settings › Appearance › Sidebar width: moving through 24/30/40/50 previews each width; Enter keeps it; Custom… takes a typed number (and refuses `12` or text); `Ctrl+R` on the setting goes back to 30.
 - [ ] **Small terminal:** with a wide list (50), shrink the terminal: the list gets narrower so the chat keeps its room, and grows back when the terminal does; the setting stays 50.
 - [ ] **With previews:** a wider list shows more of each message preview.
 
 Notes (version, OS, what went wrong):
+
+- 2026-12-08, owner, kitty → ssh → tmux (demo): mouse hover/drag resize and `Alt+.` / `Alt+,` keys passed (`Ctrl+F` search, `:fire` emoji popup, and `@dw` mention popup also passed in the same session).
 
 ## Initials avatars (D158)
 
@@ -715,7 +717,7 @@ Checked with stand-in pictures (`FARO_SPIKE_AVATARS`, since removed: `faro demo`
 - [x] **kitty inside tmux:** each of the 9 chats shows a round picture in place of its initials square, crisp and not stretched; initials show for a moment at start, then the pictures appear without flicker.
 - [ ] **Scrolling:** make the window short enough that the list scrolls; `Alt+J`/`Alt+K` through the list and the mouse wheel: pictures move with their rows, a half-shown entry at the top or bottom shows half its picture, nothing lags or leaves ghosts behind.
 - [ ] **Selection:** the highlighted row's background shows around the round picture's corners (not a coloured square).
-- [ ] **Overlays:** `Ctrl+P` and popups (`Space` on a chat, `@mention` / `:shortcode:` / `/slash` completions): pictures outside the box stay visible, any picture partly overlapped by the box is cleanly clipped at the box border without bleeding on top of the overlay, and full pictures return immediately when it closes.
+- [x] **Overlays:** `Ctrl+P` and popups (`Space` on a chat, `@mention` / `:shortcode:` / `/slash` completions): pictures outside the box stay visible, any picture partly overlapped by the box is cleanly clipped at the box border without bleeding on top of the overlay, and full pictures return immediately when it closes.
 - [x] **Over SSH (kitty → ssh → tmux):** the same as above; startup is not noticeably slower; scrolling stays smooth.
 - [ ] **Reattach:** detach tmux and attach again (same terminal, then another kitty window): pictures come back (or `Ctrl+L` brings them back).
 - [x] **Where pictures can't be drawn:** over mosh, in a terminal without graphics (or `[media] inline_images = "halfblocks"`), and with previews off: initials only, as before.
@@ -724,6 +726,7 @@ Checked with stand-in pictures (`FARO_SPIKE_AVATARS`, since removed: `faro demo`
 Notes (version, OS, terminal, what went wrong):
 
 - 2026-11-05, owner, kitty → ssh → tmux on smithers (Debian): "they look nice". Over mosh they didn't show until reconnecting with ssh (expected: initials over mosh, D78).
+- 2026-12-08, owner, kitty → ssh → tmux (demo): overlay image clipping under `Ctrl+P` and `Space` menus passed.
 
 ## Profile pictures from Signal (D161)
 
@@ -741,13 +744,15 @@ Notes (version, OS, terminal, what went wrong):
 
 ## Previews and pictures by default (D162)
 
-- [ ] **Upgrade:** with a config that doesn't set `previews` or `avatars`, the list now has two rows per chat with previews; in kitty (also over ssh, inside tmux) each chat has its picture (initials only for chats without one, and for a moment while they load).
+- [x] **Upgrade:** with a config that doesn't set `previews` or `avatars`, the list now has two rows per chat with previews; in kitty (also over ssh, inside tmux) each chat has its picture (initials only for chats without one, and for a moment while they load).
 - [ ] **Over mosh / without graphics:** the list has previews but no badges at all: the unread dot as before, no initials. Detach and reattach from kitty over ssh: badges and pictures appear without a restart (pictures not fetched before are fetched then).
 - [ ] **Previews off:** with `previews = false`, no badges in `auto` (one-row entries look as before 0.1.10).
 - [ ] **Palette:** `Ctrl+P` › Settings › Conversations › Avatars lists auto, off, initials, pictures; auto is marked current on a fresh config.
 - [ ] **Website demo:** previews and round pictures in the list (the number-only chat has none), pictures kept while scrolling, and pictures outside `Ctrl+P` / popups stay visible and cleanly clipped at the overlay border.
 
 Notes (version, OS, terminal, what went wrong):
+
+- 2026-12-08, owner, kitty → ssh → tmux (demo, fresh config): two-row previews and round profile pictures enabled by default passed.
 
 ## Safety numbers and key changes (D163)
 
@@ -783,12 +788,14 @@ Notes (version, OS, terminal, what went wrong):
 
 ## Quote thread lens (D166)
 
-- [ ] **Open via `t` / `T` / menu:** in a chat with a reply chain (e.g. `faro demo` › *Scranton Branch* or *Climbing*, or a real group chat), select any message in a quote chain and press `t` (on a non-voice-note message), `T` (works on voice notes too), or `Enter` › *View quote thread*: `Popup::Thread` opens showing the root message and all direct and transitive replies in chronological order, with the message you invoked it on pre-selected (`▌` accent bar).
-- [ ] **Standalone message:** press `t` or `T` on a message that neither quotes another message nor has any replies: the footer shows `No quote thread for this message` instead of opening an empty popup.
-- [ ] **Navigation & actions (`↑↓`/`j k`, `Enter`, `r`, `y`, `Esc`):** step through the thread with `j`/`k` (or `↑`/`↓` / mouse wheel); press `y` to copy a message's body; press `r` to close the lens and start a reply to that message in the input box; or press `Enter` to close the lens and jump the main chat selection directly to that message.
-- [ ] **Live updates & branching:** when multiple messages in the thread reply to the root (or an earlier message rather than the immediately preceding one), a dim `↳ Author: preview` indicator shows which message they branched from; if a new reply arrives in the chain while `Popup::Thread` is open, it appends to the bottom live.
+- [x] **Open via `t` / `T` / menu:** in a chat with a reply chain (e.g. `faro demo` › *Scranton Branch* or *Climbing*, or a real group chat), select any message in a quote chain and press `t` (on a non-voice-note message), `T` (works on voice notes too), or `Enter` › *View quote thread*: `Popup::Thread` opens showing the root message and all direct and transitive replies in chronological order, with the message you invoked it on pre-selected (`▌` accent bar).
+- [x] **Standalone message:** press `t` or `T` on a message that neither quotes another message nor has any replies: the footer shows `No quote thread for this message` instead of opening an empty popup.
+- [x] **Navigation & actions (`↑↓`/`j k`, `Enter`, `r`, `y`, `Esc`):** step through the thread with `j`/`k` (or `↑`/`↓` / mouse wheel); press `y` to copy a message's body; press `r` to close the lens and start a reply to that message in the input box; or press `Enter` to close the lens and jump the main chat selection directly to that message.
+- [x] **Live updates & branching:** when multiple messages in the thread reply to the root (or an earlier message rather than the immediately preceding one), a dim `↳ Author: preview` indicator shows which message they branched from; if a new reply arrives in the chain while `Popup::Thread` is open, it appends to the bottom live.
 
 Notes (version, OS, terminal, what went wrong):
+
+- 2026-12-08, owner, kitty → ssh → tmux (demo): all 4 checks passed.
 
 ## System lines for groups, timers and calls (D167)
 
@@ -808,6 +815,8 @@ Notes (version, OS, terminal, what went wrong):
 
 Notes (version, OS, terminal, what went wrong):
 
+- 2026-12-08, owner, kitty → ssh → tmux (demo): `Alt+L` lock screen, session passphrase setup, `faro demo (locked)` window title, wrong-passphrase rejection, and unlock passed. `faro encrypt` / `passwd` / `decrypt`, `passphrase_command`, and `auto_lock_mins` deferred to Part B (phone/scratch data-dir testing).
+
 ## Message requests and blocking (D176)
 
 - [ ] **Quarantine & privacy guards:** receive a message from an unknown Signal account (not in contacts, no prior outgoing messages): it does not ring the bell or desktop notification, does not appear in `Chats`, and the bottom switch row in the sidebar shows `▸ Requests (1)` (or `▸ Requests & archive (N)`). Press `A` to open the archive view: the conversation is listed under `▾ Message requests` with `?` at the right edge. Open it and type in the input box without pressing `Enter`: the input banner shows `? Message request  y accept · D delete · b block · ! spam`, `Alt+I` Info shows `Notifications: Silenced (request)`, and the sender's phone receives neither read receipts nor typing indicators nor automatic attachment downloads.
@@ -820,26 +829,32 @@ Notes (version, OS, terminal, what went wrong):
 ## Text styles and spoilers (D177)
 
 - [ ] **Demo styled messages & spoilers:** run `faro demo` and open *Scranton Branch* or *Jim Halpert*: Dwight's fire-drill announcement renders `ATTENTION.` in bold and `1500 hours` in secondary-coloured monospace; Jim's message renders its spoiler span masked as `░░░░░░░░░░░░░` in muted text, and the sidebar preview also masks the spoiler as `░` without leaking it.
-- [ ] **Reveal & hide spoilers (`S` / `v` / menu):** select a message containing a spoiler (`↑` or click) and press `S` (or `v`, or `Enter` › *Reveal spoilers*): the `░` mask is replaced by the underlined spoiler text; press `S` again (or *Hide spoilers*) to re-mask it.
-- [ ] **Compose & send text styles (`Ctrl+B`, `Ctrl+I`, `Ctrl+U`, `Ctrl+E`, `Ctrl+S`):** in the input box, press `Ctrl+B` (bold), `Ctrl+I` (italic), `Ctrl+U` (strikethrough), `Ctrl+E` (monospace), or `Ctrl+S` (spoiler) either before typing (an active badge `bold · mono …` appears on the bottom-right of the input border) or while the cursor touches a word: the word renders with that style live in the input box. Send the message (`Enter`): the styles render in the timeline, survive a restart (`faro.db`), preserve across message edits (`e`), and arrive on linked Signal devices as native Signal `BodyRange` formatting.
+- [x] **Reveal & hide spoilers (`S` / `v` / menu):** select a message containing a spoiler (`↑` or click) and press `S` (or `v`, or `Enter` › *Reveal spoilers*): the `░` mask is replaced by the underlined spoiler text; press `S` again (or *Hide spoilers*) to re-mask it.
+- [ ] **Compose & send text styles (`Alt+Shift+B`, `Alt+Shift+I`, `Alt+Shift+X`, `Alt+Shift+M`, `Alt+Shift+S`):** in the input box, press `Alt+Shift+B` (bold), `Alt+Shift+I` (italic), `Alt+Shift+X` (strikethrough), `Alt+Shift+M` (monospace), or `Alt+Shift+S` (spoiler) either before typing (an active badge `bold · mono …` appears on the bottom-right of the input border) or while the cursor touches a word: the word renders with that style live in the input box. Send the message (`Enter`): the styles render in the timeline, survive a restart (`faro.db`), preserve across message edits (`e`), and arrive on linked Signal devices as native Signal `BodyRange` formatting.
 
 Notes (version, OS, terminal, what went wrong):
 
+- 2026-12-08, owner, kitty → ssh → tmux (demo): sending a spoiler, revealing/re-masking with `S`, and monospace coloring passed. Found keybinding conflicts in `tmux` (`Ctrl+I` arrived as `Tab`/`FocusNext`, `Ctrl+B` caught by `tmux` prefix) — moved formatting bindings to `Alt+Shift+B/I/X/M/S` and restored readline `Ctrl+E`/`Ctrl+U` (needs quick re-check). Also note: an existing non-`--fresh` demo DB created before D177 won't contain Jim's seeded spoiler message.
+
 ## Standalone bubble height & overlay image clipping
 
-- [ ] **Standalone vs clustered 1-line bubble height:** in Rounded and Mixed bubble styles, a standalone 1-line message has the exact same 1.5-cell visual bubble height (octant top/bottom caps) as a 1-line row inside a multi-message cluster.
+- [x] **Standalone vs clustered 1-line bubble height:** in Rounded and Mixed bubble styles, a standalone 1-line message has the exact same 1.5-cell visual bubble height (octant top/bottom caps) as a 1-line row inside a multi-message cluster.
 - [ ] **Overlay image clipping (TUI & web demo):** with profile pictures and inline images visible (kitty direct, kitty → ssh → tmux, halfblock fallback, and the web demo), open `Ctrl+P`, `Space` menus, and `@`/`:`/`/` composer popups: uncovered avatars and inline images stay visible instead of reverting to placeholder blocks, partially covered images clip cleanly at the overlay border without bleeding over the box, and closing or resizing restores the full images without artifacts.
 
 Notes (version, OS, terminal, what went wrong):
 
+- 2026-12-08, owner, kitty → ssh → tmux (demo): standalone vs clustered 1-line rounded bubble height and inline photo clipping under `Ctrl+P` passed; also verified the Devanagari/Indic `GB9c` conjunct alignment fix (`80662a2`). Web demo & halfblock fallback still unchecked.
+
 ## Clipboard image paste responsiveness, progress, cancel & typing (`Ctrl+V`)
 
-- [ ] **Optimistic bar & live transfer progress:** press `Ctrl+V` with an image on the clipboard: `📎 Reading clipboard…  esc cancel` appears immediately above the input, updates to `📎 Waiting for kitty/Ghostty — allow clipboard prompt  esc cancel` while waiting on the permission prompt, counts live bytes (`📎 Pasting image · X.Y MB  esc cancel`) on large pastes over SSH, shows `📎 Processing image…  esc cancel` while converting/saving (noticeable on large macOS TIFF screenshots), and settles into the staged attachment bar in the same 1-row slot without jumping the timeline.
-- [ ] **Instant `Esc` / `Ctrl+C` cancel:** press `Ctrl+V` and hit `Esc` (or `Ctrl+C`) while the terminal permission prompt is open, or mid-transfer while a large image is streaming over SSH: the paste bar disappears immediately without freezing the UI or dumping base64 text into the input box; if you later click *Allow* on a leftover terminal prompt, the late reply is swallowed silently and `<data dir>/attachments/clipboard-*` has no orphaned file.
+- [x] **Optimistic bar & live transfer progress:** press `Ctrl+V` with an image on the clipboard: `📎 Reading clipboard…  esc cancel` appears immediately above the input, updates to `📎 Waiting for kitty/Ghostty — allow clipboard prompt  esc cancel` while waiting on the permission prompt, counts live bytes (`📎 Pasting image · X.Y MB  esc cancel`) on large pastes over SSH, shows `📎 Processing image…  esc cancel` while converting/saving (noticeable on large macOS TIFF screenshots), and settles into the staged attachment bar in the same 1-row slot without jumping the timeline.
+- [x] **Instant `Esc` / `Ctrl+C` cancel:** press `Ctrl+V` and hit `Esc` (or `Ctrl+C`) while the terminal permission prompt is open, or mid-transfer while a large image is streaming over SSH: the paste bar disappears immediately without freezing the UI or dumping base64 text into the input box; if you later click *Allow* on a leftover terminal prompt, the late reply is swallowed silently and `<data dir>/attachments/clipboard-*` has no orphaned file.
 - [ ] **Type ahead while pasting & premature `Enter` guard:** press `Ctrl+V` on a multi-MB image over SSH and immediately type a caption (including multi-byte UTF-8 / emoji, `Backspace`, and arrow keys): characters appear live in the input box while the image transfers; pressing `Enter` before staging finishes keeps the text and warns (`Wait for the image to finish pasting (or Esc to cancel)`) instead of sending the text without the image.
 - [ ] **Local OS clipboard responsiveness:** run `faro` locally (outside OSC 5522 or in local tmux without `allow-passthrough`) and press `Ctrl+V` on a screenshot: fallback to the OS clipboard happens without a 3-second stall, and typing stays responsive while `wl-paste`/`xclip`/`osascript` reads and converts the image.
 
 Notes (version, OS, terminal, what went wrong):
+
+- 2026-12-08, owner, kitty → ssh → tmux (demo): optimistic bar, live status transitions, and instant `Esc` cancel with zero base64 leak all passed. Typing while `Pasting image` was actively streaming arrived in one intact batch once the transfer finished — this is expected transport-level queuing in kitty/SSH (kitty writes the multi-MB OSC 5522 reply and subsequent keystrokes into one FIFO stream to SSH; `faro` already forwards non-packet bytes immediately as they arrive). Local OS clipboard fallback unchecked.
 
 
 ## Names instead of hex IDs

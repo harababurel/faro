@@ -3723,7 +3723,7 @@ fn compose_and_reveal_text_styles_and_spoilers() {
     use faro_core::domain::{StyleSpan, TextStyle};
 
     let mut state = loaded_state();
-    // 1. Compose with `@bo` + Tab (`@Bob `), then `Ctrl+E` (Monospace) on `cargo`, then `Ctrl+S` (Spoiler) on `secret`.
+    // 1. Compose with `@bo` + Tab (`@Bob `), then `Alt+Shift+M` (Monospace) on `cargo`, then `Alt+Shift+S` (Spoiler) on `secret`.
     for c in "@bo".chars() {
         press(&mut state, c);
     }
@@ -3731,17 +3731,17 @@ fn compose_and_reveal_text_styles_and_spoilers() {
     for c in "run ".chars() {
         press(&mut state, c);
     }
-    update(&mut state, key(KeyCode::Char('e'), KeyModifiers::CONTROL));
+    update(&mut state, key(KeyCode::Char('M'), KeyModifiers::ALT));
     for c in "cargo".chars() {
         press(&mut state, c);
     }
-    update(&mut state, key(KeyCode::Char('e'), KeyModifiers::CONTROL));
+    update(&mut state, key(KeyCode::Char('M'), KeyModifiers::ALT));
     press(&mut state, ' ');
     for c in "secret".chars() {
         press(&mut state, c);
     }
     // Toggle Spoiler on the word `secret` touching the cursor.
-    update(&mut state, key(KeyCode::Char('s'), KeyModifiers::CONTROL));
+    update(&mut state, key(KeyCode::Char('S'), KeyModifiers::ALT));
 
     let effects = update(&mut state, key(KeyCode::Enter, KeyModifiers::NONE));
     // `@Bob` (4 bytes) becomes U+FFFC (3 bytes), so subsequent style offsets shift by -1:

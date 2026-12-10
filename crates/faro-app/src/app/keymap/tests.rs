@@ -141,30 +141,56 @@ fn editing_keys() {
         input(KeyCode::Char('k'), KeyModifiers::ALT),
         Some(Action::PreviousConversation)
     );
-    // Ctrl+K is "delete to end of line" in the input; Ctrl+B/I/U/E/S format text.
+    // Readline Ctrl+E/U/K stay intact; Ctrl+B stays free for tmux; Alt+Shift+B/I/X/M/S format text.
+    assert_eq!(
+        input(KeyCode::Char('e'), KeyModifiers::CONTROL),
+        edit(Edit::LineEnd)
+    );
+    assert_eq!(
+        input(KeyCode::Char('u'), KeyModifiers::CONTROL),
+        edit(Edit::DeleteToLineStart)
+    );
+    assert_eq!(
+        input(KeyCode::Char('u'), KeyModifiers::ALT),
+        edit(Edit::DeleteToLineStart)
+    );
     assert_eq!(
         input(KeyCode::Char('k'), KeyModifiers::CONTROL),
         edit(Edit::DeleteToLineEnd)
     );
+    assert_eq!(input(KeyCode::Char('b'), KeyModifiers::CONTROL), None);
     assert_eq!(
-        input(KeyCode::Char('b'), KeyModifiers::CONTROL),
+        input(KeyCode::Char('B'), KeyModifiers::ALT),
         edit(Edit::Format(TextStyle::Bold))
     );
     assert_eq!(
-        input(KeyCode::Char('i'), KeyModifiers::CONTROL),
+        input(KeyCode::Char('b'), KeyModifiers::ALT | KeyModifiers::SHIFT),
+        edit(Edit::Format(TextStyle::Bold))
+    );
+    assert_eq!(
+        input(KeyCode::Char('I'), KeyModifiers::ALT),
         edit(Edit::Format(TextStyle::Italic))
     );
     assert_eq!(
-        input(KeyCode::Char('u'), KeyModifiers::CONTROL),
+        input(KeyCode::Char('X'), KeyModifiers::ALT),
         edit(Edit::Format(TextStyle::Strikethrough))
     );
     assert_eq!(
-        input(KeyCode::Char('e'), KeyModifiers::CONTROL),
+        input(KeyCode::Char('M'), KeyModifiers::ALT),
         edit(Edit::Format(TextStyle::Monospace))
     );
     assert_eq!(
-        input(KeyCode::Char('s'), KeyModifiers::CONTROL),
+        input(KeyCode::Char('S'), KeyModifiers::ALT),
         edit(Edit::Format(TextStyle::Spoiler))
+    );
+    // Lowercase Alt+i / Alt+s still reach Global sidebar toggles in Input.
+    assert_eq!(
+        input(KeyCode::Char('i'), KeyModifiers::ALT),
+        Some(Action::ToggleRightSidebar)
+    );
+    assert_eq!(
+        input(KeyCode::Char('s'), KeyModifiers::ALT),
+        Some(Action::ToggleLeftSidebar)
     );
     // Other Ctrl/Alt letters don't type.
     assert_eq!(input(KeyCode::Char('x'), KeyModifiers::CONTROL), None);

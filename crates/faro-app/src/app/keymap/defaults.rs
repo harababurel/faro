@@ -393,6 +393,7 @@ pub const BINDINGS: &[(Context, &str, Action)] = &[
     ),
     (Input, "alt+d", Action::Edit(Edit::DeleteWordForward)),
     (Input, "ctrl+delete", Action::Edit(Edit::DeleteWordForward)),
+    (Input, "ctrl+u", Action::Edit(Edit::DeleteToLineStart)),
     (Input, "alt+u", Action::Edit(Edit::DeleteToLineStart)),
     (Input, "ctrl+k", Action::Edit(Edit::DeleteToLineEnd)),
     (Input, "left", Action::Edit(Edit::Left)),
@@ -406,27 +407,30 @@ pub const BINDINGS: &[(Context, &str, Action)] = &[
     (Input, "home", Action::Edit(Edit::LineStart)),
     (Input, "ctrl+a", Action::Edit(Edit::LineStart)),
     (Input, "end", Action::Edit(Edit::LineEnd)),
+    (Input, "ctrl+e", Action::Edit(Edit::LineEnd)),
     (Input, "up", Action::Edit(Edit::Up)),
     (Input, "down", Action::Edit(Edit::Down)),
-    (Input, "ctrl+b", Action::Edit(Edit::Format(TextStyle::Bold))),
+    // Text styles (D177): Alt+Shift+<letter> stays clear of tmux's Ctrl+B
+    // prefix, ASCII Tab (Ctrl+I), and readline Ctrl+E/U.
+    (Input, "alt+B", Action::Edit(Edit::Format(TextStyle::Bold))),
     (
         Input,
-        "ctrl+i",
+        "alt+I",
         Action::Edit(Edit::Format(TextStyle::Italic)),
     ),
     (
         Input,
-        "ctrl+u",
+        "alt+X",
         Action::Edit(Edit::Format(TextStyle::Strikethrough)),
     ),
     (
         Input,
-        "ctrl+e",
+        "alt+M",
         Action::Edit(Edit::Format(TextStyle::Monospace)),
     ),
     (
         Input,
-        "ctrl+s",
+        "alt+S",
         Action::Edit(Edit::Format(TextStyle::Spoiler)),
     ),
     // Moving through the list, and curating it (D41).

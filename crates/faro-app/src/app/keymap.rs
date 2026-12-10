@@ -171,7 +171,7 @@ pub enum Edit {
     LineEnd,
     Up,
     Down,
-    /// Toggle a text style (`Ctrl+B/I/U/E/S`, D177).
+    /// Toggle a text style (`Alt+Shift+B/I/X/M/S`, D177).
     Format(TextStyle),
 }
 
@@ -491,13 +491,10 @@ pub fn palette_action(keymap: &Keymap, key: KeyEvent) -> Option<Action> {
             let Some(Action::Edit(edit)) = keymap.lookup(key, Focus::Input) else {
                 return None;
             };
-            if matches!(edit, Edit::Format(_)) {
-                if (key.code, modifiers) == (KeyCode::Char('u'), KeyModifiers::CONTROL) {
-                    return Some(Action::Palette(PaletteKey::Edit(Edit::DeleteToLineStart)));
-                }
-                return None;
-            }
-            if matches!(edit, Edit::NewLine | Edit::Up | Edit::Down) {
+            if matches!(
+                edit,
+                Edit::Format(_) | Edit::NewLine | Edit::Up | Edit::Down
+            ) {
                 return None;
             }
             PaletteKey::Edit(edit)

@@ -142,7 +142,7 @@ Press **`F1`** for every key, or search them in the palette. Every key can be re
 | `x`, `t` / `T` | Play / stop, transcribe a voice note / view quote thread |
 | `/`, `u` | Search, jump to unread |
 
-**Input:** `@name` and `:shortcode:` complete inline; `Ctrl+B`/`I`/`U`/`E`/`S` format bold, italic, strikethrough, monospace and spoilers; readline keys (`Ctrl+A`/`K`/`W`, `Alt+B`/`F`/`D`/`U`); `Ctrl+J` is a new line too.
+**Input:** `@name` and `:shortcode:` complete inline; `Alt+Shift+B`/`I`/`X`/`M`/`S` format bold, italic, strikethrough, monospace and spoilers; readline keys (`Ctrl+A`/`E`/`U`/`K`/`W`, `Alt+B`/`F`/`D`/`U`); `Ctrl+J` is a new line too.
 
 </details>
 
