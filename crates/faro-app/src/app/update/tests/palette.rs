@@ -1,9 +1,7 @@
 //! The command palette (M4 task 8, D44).
 
 use crate::app::term_event::{MouseButton, MouseEvent, MouseEventKind};
-use faro_core::config::{
-    BubbleStyle, ColorChoice, ConfigValue, EmojiChoice, LogoBeam, SettingEdit, key,
-};
+use faro_core::config::{BubbleStyle, ColorChoice, ConfigValue, EmojiChoice, SettingEdit, key};
 use faro_core::store::ConversationState;
 use ratatui::layout::Rect;
 
@@ -261,13 +259,12 @@ fn prefixes_jump_into_a_category() {
 }
 
 /// `Settings ›` with nothing typed: every setting under its section.
-const SETTINGS_LIST: [&str; 45] = [
+const SETTINGS_LIST: [&str; 44] = [
     "Appearance",
     "Colours",
     "Emoji",
     "Sidebar width",
     "Reduce motion",
-    "Logo beam",
     "Messages",
     "Message layout",
     "Timestamps",
@@ -395,7 +392,7 @@ fn headers_are_skipped() {
     press(&mut state, KeyCode::Down);
     press(&mut state, KeyCode::Down);
     assert_eq!(selected_title(&state), "Colours", "wraps past Appearance");
-    for _ in 0..7 {
+    for _ in 0..6 {
         press(&mut state, KeyCode::Down);
     }
     assert_eq!(selected_title(&state), "Bell", "skips Notifications");
@@ -1134,10 +1131,6 @@ fn send_a_file_browses_folders_and_stages_the_chosen_file() {
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "end-to-end test cycling multiple settings forward and backward in place"
-)]
 fn left_and_right_cycle_setting_values_in_place_at_settings_level() {
     use faro_core::config::{DesktopNotifications, NotificationPrivacy};
 
@@ -1181,27 +1174,8 @@ fn left_and_right_cycle_setting_values_in_place_at_settings_level() {
         "16 (system theme)"
     );
 
-    // Move down to Logo beam and cycle with Right and Left.
-    for _ in 0..4 {
-        press(&mut state, KeyCode::Down);
-    }
-    assert_eq!(selected_title(&state), "Logo beam");
-    assert_eq!(state.config.beam, LogoBeam::Ambient);
-    let effects = update(&mut state, key(KeyCode::Right, KeyModifiers::NONE));
-    assert_eq!(state.config.beam, LogoBeam::Static);
-    assert_eq!(
-        effects,
-        vec![saved(key::BEAM, ConfigValue::Text("static".into()))]
-    );
-    let effects = update(&mut state, key(KeyCode::Left, KeyModifiers::NONE));
-    assert_eq!(state.config.beam, LogoBeam::Ambient);
-    assert_eq!(
-        effects,
-        vec![saved(key::BEAM, ConfigValue::Text("ambient".into()))]
-    );
-
     // Move down to Bell (a switch) and cycle with Right and Left.
-    for _ in 0..3 {
+    for _ in 0..6 {
         press(&mut state, KeyCode::Down);
     }
     assert_eq!(selected_title(&state), "Bell");

@@ -832,7 +832,6 @@ fn setting_group_changed(state: &State, setting: Setting) -> bool {
         | Setting::TranscribeRemoteModel
         | Setting::Mouse
         | Setting::PasteFromSystem
-        | Setting::Beam
         | Setting::RestoreSession
         | Setting::AutoLock
         | Setting::UpdateCheck => false,
@@ -864,7 +863,6 @@ fn setting_active(state: &State, setting: Setting) -> bool {
         | Setting::Density
         | Setting::Timestamps
         | Setting::ReduceMotion
-        | Setting::Beam
         | Setting::Bell
         | Setting::Title
         | Setting::Desktop

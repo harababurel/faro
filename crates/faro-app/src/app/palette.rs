@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use faro_core::config::{
     AutoDownload, Avatars, BubbleStyle, Choice as _, ColorChoice, DesktopNotifications,
-    EmojiChoice, InlineImages, LogoBeam, MessageDensity, NotificationPrivacy, SIDEBAR_WIDTH_MAX,
+    EmojiChoice, InlineImages, MessageDensity, NotificationPrivacy, SIDEBAR_WIDTH_MAX,
     SIDEBAR_WIDTH_MIN, TimestampFormat, TranscribeMode, key,
 };
 use faro_core::domain::{ConversationId, MessageRef, ServiceId};
@@ -203,7 +203,6 @@ pub enum Setting {
     Density,
     Timestamps,
     ReduceMotion,
-    Beam,
     Bell,
     Title,
     Desktop,
@@ -397,7 +396,6 @@ impl SettingsGroup {
                 Setting::Emoji,
                 Setting::SidebarWidth,
                 Setting::ReduceMotion,
-                Setting::Beam,
             ],
             Self::Messages => &[Setting::Layout, Setting::Timestamps],
             Self::Bubbles => &[
@@ -455,7 +453,6 @@ impl Setting {
             Self::Density => "Message density",
             Self::Timestamps => "Timestamps",
             Self::ReduceMotion => "Reduce motion",
-            Self::Beam => "Logo beam",
             Self::Bell => "Bell",
             Self::Title => "Unread count in the window title",
             Self::Desktop => "Desktop notifications",
@@ -496,7 +493,6 @@ impl Setting {
             Self::Density => key::DENSITY,
             Self::Timestamps => key::TIMESTAMPS,
             Self::ReduceMotion => key::REDUCE_MOTION,
-            Self::Beam => key::BEAM,
             Self::Bell => key::BELL,
             Self::Title => key::TITLE,
             Self::Desktop => key::DESKTOP,
@@ -579,7 +575,6 @@ impl Setting {
             | Self::Layout
             | Self::Timestamps
             | Self::ReduceMotion
-            | Self::Beam
             | Self::Bell
             | Self::Title
             | Self::Desktop
@@ -616,7 +611,6 @@ impl Setting {
             | Self::Density
             | Self::Timestamps
             | Self::ReduceMotion
-            | Self::Beam
             | Self::Bell
             | Self::Title
             | Self::Desktop
@@ -659,7 +653,6 @@ impl Setting {
             Self::Colors
             | Self::Emoji
             | Self::SidebarWidth
-            | Self::Beam
             | Self::Avatars
             | Self::Layout
             | Self::BubbleStyle
@@ -688,7 +681,6 @@ impl Setting {
         match self {
             Self::Colors
             | Self::SidebarWidth
-            | Self::Beam
             | Self::Avatars
             | Self::Layout
             | Self::BubbleStyle
@@ -801,7 +793,6 @@ pub enum SettingChoice {
     Title(bool),
     ReduceMotion(bool),
     AutoLock(u32),
-    Beam(LogoBeam),
     UpdateCheck(bool),
 }
 
@@ -2169,7 +2160,6 @@ fn transcription_note(state: &State, level: Level) -> Option<String> {
             | Setting::Density
             | Setting::Timestamps
             | Setting::ReduceMotion
-            | Setting::Beam
             | Setting::Bell
             | Setting::Title
             | Setting::Desktop
@@ -2273,10 +2263,6 @@ fn value_detail(state: &State, choice: SettingChoice) -> &'static str {
             TranscribeMode::Local => "Whisper on this computer",
             TranscribeMode::Remote => "an API you choose; each chat asks first",
         },
-        SettingChoice::Beam(beam) => match beam {
-            LogoBeam::Ambient => "colour follows connection state, density follows unread pressure",
-            LogoBeam::Static => "fixed warm lamp colour and standard fan",
-        },
         SettingChoice::Colors(_)
         | SettingChoice::Layout(_)
         | SettingChoice::BubbleStyle(_)
@@ -2350,7 +2336,6 @@ fn values(state: &State, setting: Setting) -> Vec<(SettingChoice, String, bool)>
             state.config.ui.emoji,
             SettingChoice::Emoji,
         ),
-        Setting::Beam => choice_values(LogoBeam::ALL, state.config.beam, SettingChoice::Beam),
         Setting::Layout => MessageLayout::ALL
             .iter()
             .map(|&l| {
@@ -2491,7 +2476,6 @@ fn switch_values(state: &State, setting: Setting) -> Vec<(SettingChoice, String,
         Setting::UpdateCheck => (SettingChoice::UpdateCheck, config.updates.check),
         Setting::Colors
         | Setting::Emoji
-        | Setting::Beam
         | Setting::Layout
         | Setting::BubbleStyle
         | Setting::Density
@@ -2573,7 +2557,6 @@ fn transcription_values(state: &State, setting: Setting) -> Vec<(SettingChoice, 
             .collect(),
         Setting::Colors
         | Setting::Emoji
-        | Setting::Beam
         | Setting::Layout
         | Setting::BubbleStyle
         | Setting::BubblePadding
