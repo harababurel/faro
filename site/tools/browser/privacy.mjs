@@ -41,7 +41,7 @@ async function noJs(ctx, sc) {
   ctx.assert(sc, "FAQ section present",
     await ctx.page.evaluate("!!document.querySelector('.faq')"));
   ctx.assert(sc, "essential copy present",
-    await ctx.page.evaluate("document.body.textContent.includes('Never freezes')"));
+    await ctx.page.evaluate("document.body.textContent.includes('Stays responsive')"));
 }
 
 // Shared by Save-Data and preload-off: the manifest is read (proving the

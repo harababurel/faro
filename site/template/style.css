@@ -214,8 +214,7 @@ main > section:not(.panel-section) { max-width: 46rem; margin-left: auto; margin
 .panel:not(:fullscreen):has(.frame.live, .frame.fitted) > figcaption { width: 0; min-width: 100%; }
 /* Caption rows the live demo fills, held empty until then. */
 .reserved { visibility: hidden; }
-.hints, .safety { font-size: .9rem; margin: 0 0 .4rem; }
-.hints { display: var(--f); }
+.hints { display: var(--f); font-size: .9rem; margin: 0 0 .4rem; }
 
 .demo-focus {
   font-family: var(--mono); font-size: .85rem; color: var(--muted);
@@ -225,17 +224,16 @@ main > section:not(.panel-section) { max-width: 46rem; margin-left: auto; margin
 .panel-tools { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .4rem; }
 .panel-tools[hidden] { display: none; }
 .panel-tools { align-items: center; }
-.theme-pick { font-family: var(--mono); font-size: .8rem; display: inline-flex; align-items: center; gap: .4rem; }
+.theme-pick { font-family: var(--mono); font-size: .8rem; display: inline-flex; align-items: center; gap: .4rem; margin-right: auto; }
 .theme-pick select {
   font: inherit; color: var(--fg); background: var(--panel);
-  border: 1px solid var(--border); border-radius: 999px; padding: .2rem .6rem; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 6px; padding: .2rem .6rem; cursor: pointer;
 }
 .theme-pick select:hover { border-color: var(--accent); }
 .theme-pick select[disabled] { opacity: .5; cursor: default; }
-.tool-note { font-size: .8rem; color: var(--muted); margin-right: auto; }
 .panel-tools > button {
   font-family: var(--mono); font-size: .8rem; color: var(--fg);
-  background: var(--panel); border: 1px solid var(--border); border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
   padding: .2rem .7rem; cursor: pointer;
 }
 .panel-tools > button:hover { border-color: var(--accent); color: var(--accent); }
@@ -259,13 +257,13 @@ main > section:not(.panel-section) { max-width: 46rem; margin-left: auto; margin
 .tour::backdrop { background: color-mix(in srgb, var(--bg) 80%, transparent); }
 .tour video { display: block; width: 100%; height: auto; background: #101216; }
 .tour-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  display: flex; align-items: center; justify-content: flex-end; gap: .5rem;
   max-width: none; margin: 0; padding: .4rem .6rem;
   font-family: var(--mono); font-size: .8rem; color: var(--muted);
 }
 .tour-close {
   font: inherit; color: var(--fg); background: var(--panel); cursor: pointer;
-  border: 1px solid var(--border); border-radius: 999px; padding: .2rem .7rem;
+  border: 1px solid var(--border); border-radius: 6px; padding: .2rem .7rem;
 }
 .tour-close:hover { border-color: var(--accent); color: var(--accent); }
 

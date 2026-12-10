@@ -290,7 +290,7 @@ def check_tour():
             fail(f"index.html: {tag} must have preload=\"none\" (D143)")
 
 
-NO_JS_TEXT = ("Signal, in your terminal.", "cargo build --release", "FAQ")
+NO_JS_TEXT = ("Signal in your terminal", "cargo build --release", "FAQ")
 
 
 BUDGET_DEMO_WASM = 1536 * 1024  # D119: the wasm module's own gzipped budget
