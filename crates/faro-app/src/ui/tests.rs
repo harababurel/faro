@@ -2566,7 +2566,7 @@ fn release_notes_and_digest_render_legibly_in_80x24() {
         "digest entry and current setting value render without truncation in 80x24\n{text}"
     );
     assert!(
-        text.contains("Quote thread lens popup for reply chains"),
+        text.contains(crate::app::updates::BUNDLED_RELEASES[0].entries[0].summary),
         "bundled release section renders below digest in 80x24\n{text}"
     );
     assert_drawable(&compatible(state), 80, 24);

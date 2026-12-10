@@ -231,6 +231,52 @@ const fn ver(major: u64, minor: u64, patch: u64) -> Version {
 /// palette (`Ctrl+P › Commands › Release notes`).
 pub const BUNDLED_RELEASES: &[BundledRelease] = &[
     BundledRelease {
+        version: ver(0, 2, 0),
+        date: "2026-12-10",
+        entries: &[
+            NoteEntry {
+                summary: "Encryption at rest and Alt+L lock screen",
+                detail: "alt+l",
+                topic: ChangeTopic::Setting(Setting::AutoLock),
+            },
+            NoteEntry {
+                summary: "History transfer on faro link via backup archive",
+                detail: "link",
+                topic: ChangeTopic::General,
+            },
+            NoteEntry {
+                summary: "Safety numbers, disappearing timers & quote threads",
+                detail: "T, alt+i",
+                topic: ChangeTopic::DisappearingMessages,
+            },
+            NoteEntry {
+                summary: "Message requests and conversation blocking",
+                detail: "y, b, !",
+                topic: ChangeTopic::General,
+            },
+            NoteEntry {
+                summary: "Inline text styles and spoilers (compose & reveal)",
+                detail: "alt+B/I/X/M/S",
+                topic: ChangeTopic::Action(Action::ToggleSpoiler, Focus::Messages),
+            },
+            NoteEntry {
+                summary: "Signal Storage Service names, groups & Note to self",
+                detail: "sync",
+                topic: ChangeTopic::Nicknames,
+            },
+            NoteEntry {
+                summary: "Overlay image clipping & cancellable Ctrl+V paste",
+                detail: "ctrl+v",
+                topic: ChangeTopic::Action(Action::PasteImage, Focus::Input),
+            },
+            NoteEntry {
+                summary: "Slash commands, search operators, --linear & doctor",
+                detail: "/, ctrl+f",
+                topic: ChangeTopic::Action(Action::SearchMessages, Focus::Input),
+            },
+        ],
+    },
+    BundledRelease {
         version: ver(0, 1, 10),
         date: "2026-11-05",
         entries: &[
