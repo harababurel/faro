@@ -1188,7 +1188,7 @@ dependencies = [
 
 [[package]]
 name = "faro"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1223,7 +1223,7 @@ dependencies = [
 
 [[package]]
 name = "faro-app"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "bitflags 2.13.2",
  "faro-core",
@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "faro-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -1268,7 +1268,7 @@ dependencies = [
 
 [[package]]
 name = "faro-presage"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "faro-core",
  "flate2",
@@ -1293,7 +1293,7 @@ dependencies = [
 
 [[package]]
 name = "faro-site"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "faro-app",
  "faro-core",
@@ -1310,7 +1310,7 @@ dependencies = [
 
 [[package]]
 name = "faro-web"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "faro-app",
  "faro-core",
