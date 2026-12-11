@@ -5,15 +5,16 @@ use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Layout, Position, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Clear, Padding, Paragraph};
+use ratatui::widgets::{Block, Clear, Padding, Paragraph};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 
 use super::text::{edit_breaks, one_line, sanitize, truncate};
-use super::{View, bubbles, focused, logo, messages};
+use super::{View, bubbles, focused, logo, messages, skin};
 use crate::app::input::Input;
 use crate::app::keymap::Action;
 use crate::app::state::{Focus, Geometry, OpenConversation, PastePhase, StagedAttachment, State};
+use faro_core::config::ActiveSkin;
 use faro_core::domain::MessageRef;
 
 /// The input box grows with its text up to this many lines.
@@ -27,14 +28,24 @@ pub(super) fn render(
     geometry: &mut Geometry,
 ) -> (Vec<super::DeferredImage>, Vec<Rect>) {
     let theme = view.theme;
+    let active_skin = state.active_skin(view.now, view.tz);
     let messages_focused = focused(state, geometry, Focus::Messages);
     let input_focused = focused(state, geometry, Focus::Input);
     let Some(open) = &state.open else {
         let block = Block::bordered()
-            .border_type(BorderType::Rounded)
+            .border_type(skin::border_type(active_skin))
             .border_style(theme.border(messages_focused));
         let mut inner = block.inner(area);
         frame.render_widget(block, area);
+        skin::decorate_border(
+            frame.buffer_mut(),
+            area,
+            active_skin,
+            theme,
+            state.colors(),
+            messages_focused,
+            view.logo_time,
+        );
         if let Some(strip) = state.since_you_left {
             render_since_you_left(frame, &mut inner, strip, view);
         }
@@ -43,11 +54,20 @@ pub(super) fn render(
     };
 
     let block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(skin::border_type(active_skin))
         .border_style(theme.border(messages_focused))
         .title(conversation_title_line(state, open, area.width, theme));
     let mut inner = block.inner(area);
     frame.render_widget(block, area);
+    skin::decorate_border(
+        frame.buffer_mut(),
+        area,
+        active_skin,
+        theme,
+        state.colors(),
+        messages_focused,
+        view.logo_time,
+    );
     if let Some(strip) = state.since_you_left {
         render_since_you_left(frame, &mut inner, strip, view);
     }
@@ -491,10 +511,11 @@ fn long_draft_bar(
 fn input_block(
     open: &OpenConversation,
     theme: &crate::theme::Theme,
+    active_skin: ActiveSkin,
     focused: bool,
 ) -> Block<'static> {
     let mut block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(skin::border_type(active_skin))
         .border_style(theme.border(focused))
         .style(theme.panel())
         .padding(Padding::horizontal(1));
@@ -532,9 +553,19 @@ fn render_input(
     focused: bool,
 ) {
     let theme = view.theme;
-    let block = input_block(open, theme, focused);
+    let active_skin = state.active_skin(view.now, view.tz);
+    let block = input_block(open, theme, active_skin, focused);
     let mut inner = block.inner(area);
     frame.render_widget(block, area);
+    skin::decorate_border(
+        frame.buffer_mut(),
+        area,
+        active_skin,
+        theme,
+        state.colors(),
+        focused,
+        view.logo_time,
+    );
 
     if let Some(&who) = state.changed_identities(open.id).first() {
         let name = sanitize(&state.person_name(who)).into_owned();
@@ -717,8 +748,9 @@ fn render_mention_popup(
         height: box_height,
     };
     let theme = view.theme;
+    let active_skin = state.active_skin(view.now, view.tz);
     let block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(skin::border_type(active_skin))
         .border_style(theme.border(true))
         .style(theme.panel())
         .title(Span::styled(
@@ -800,8 +832,9 @@ fn render_shortcode_popup(
         height: box_height,
     };
     let theme = view.theme;
+    let active_skin = state.active_skin(view.now, view.tz);
     let block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(skin::border_type(active_skin))
         .border_style(theme.border(true))
         .style(theme.panel())
         .title(Span::styled(
@@ -897,8 +930,9 @@ fn render_slash_popup(
         height: box_height,
     };
     let theme = view.theme;
+    let active_skin = state.active_skin(view.now, view.tz);
     let block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(skin::border_type(active_skin))
         .border_style(theme.border(true))
         .style(theme.panel())
         .title(Span::styled(

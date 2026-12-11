@@ -9,11 +9,11 @@ use ratatui::Frame;
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Clear, Paragraph};
+use ratatui::widgets::{Block, Clear, Paragraph};
 use unicode_segmentation::UnicodeSegmentation as _;
 
-use super::View;
 use super::text::{sanitize, truncate, width};
+use super::{View, skin};
 use crate::app::palette::{Item, ItemKind, Level, Match, Palette};
 use crate::app::state::{Geometry, PaletteGeometry, State};
 
@@ -64,8 +64,9 @@ pub(super) fn render(
     let area = Rect::new((screen.width - box_width) / 2, top, box_width, box_height);
 
     let theme = view.theme;
+    let active_skin = state.active_skin(view.now, view.tz);
     let block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(skin::border_type(active_skin))
         .border_style(theme.border(true))
         .style(theme.panel())
         .title(Span::styled(
@@ -75,6 +76,15 @@ pub(super) fn render(
     let inner = block.inner(area);
     frame.render_widget(Clear, area);
     frame.render_widget(block, area);
+    skin::decorate_border(
+        frame.buffer_mut(),
+        area,
+        active_skin,
+        theme,
+        state.colors(),
+        true,
+        view.logo_time,
+    );
     if inner.height < 3 {
         return Some(area);
     }

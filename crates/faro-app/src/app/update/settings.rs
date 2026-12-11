@@ -5,7 +5,7 @@
 use faro_core::config::{
     self, AutoDownload, Avatars, BubbleStyle, Config, DesktopNotifications, EmojiChoice,
     InlineImages, MessageDensity, NotificationPrivacy, Problem, SIDEBAR_WIDTH_MAX,
-    SIDEBAR_WIDTH_MIN, Severity, TimestampFormat, TranscribeMode, key,
+    SIDEBAR_WIDTH_MIN, Severity, Skin, TimestampFormat, TranscribeMode, key,
 };
 
 use super::{check_terminal, curation, selection, updates};
@@ -237,6 +237,18 @@ pub fn choose(state: &mut State, choice: SettingChoice) -> Vec<Effect> {
             let name = state.colors().name();
             save_with_notice(state, key::COLORS, format!("Drawing with {name}"))
         }
+        SettingChoice::Skin(skin) => {
+            state.config.ui.skin = skin;
+            let msg = match skin {
+                Skin::Auto => "Skin: auto (follows the season)",
+                Skin::Default => "Skin: default",
+                Skin::Festive => "Skin: festive",
+                Skin::Spooky => "Skin: spooky",
+                Skin::Storm => "Skin: storm",
+                Skin::Sakura => "Skin: sakura",
+            };
+            save_with_notice(state, key::SKIN, msg)
+        }
         SettingChoice::Layout(layout) => {
             state.layout = layout;
             state.config.messages.layout = layout;
@@ -400,6 +412,7 @@ fn choose_media_and_notifications(state: &mut State, choice: SettingChoice) -> V
             effects
         }
         SettingChoice::Colors(_)
+        | SettingChoice::Skin(_)
         | SettingChoice::Emoji(_)
         | SettingChoice::Layout(_)
         | SettingChoice::BubbleStyle(_)
@@ -494,6 +507,7 @@ fn choose_transcription(state: &mut State, choice: SettingChoice) -> Vec<Effect>
             )
         }
         SettingChoice::Colors(_)
+        | SettingChoice::Skin(_)
         | SettingChoice::Emoji(_)
         | SettingChoice::Layout(_)
         | SettingChoice::BubbleStyle(_)
@@ -619,6 +633,7 @@ pub fn set_text(state: &mut State, setting: Setting, text: &str) -> Vec<Effect> 
             set_endpoint(state, text)
         }
         Setting::Colors
+        | Setting::Skin
         | Setting::Emoji
         | Setting::Layout
         | Setting::BubbleStyle
@@ -734,6 +749,7 @@ fn choose_toggle(state: &mut State, choice: SettingChoice, on: bool) -> Vec<Effe
         SettingChoice::RestoreSession(_) => choose_restore_session(state, on),
         SettingChoice::UpdateCheck(_) => choose_update_check(state, on),
         SettingChoice::Colors(_)
+        | SettingChoice::Skin(_)
         | SettingChoice::Emoji(_)
         | SettingChoice::Desktop(_)
         | SettingChoice::Privacy(_)

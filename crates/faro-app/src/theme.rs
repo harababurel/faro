@@ -10,6 +10,7 @@ mod builtin;
 mod bundled;
 mod colors;
 mod import;
+mod skins;
 #[cfg(test)]
 mod tests;
 mod user;

@@ -7,13 +7,13 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Paragraph};
+use ratatui::widgets::{Block, Paragraph};
 
 use faro_core::store::{ConversationState, NotifyLevel};
 
-use super::View;
 use super::messages::{to_jiff, zoned};
 use super::text::{sanitize, truncate};
+use super::{View, skin};
 use crate::app::state::{Section, State};
 use crate::app::update::selection::message_links;
 
@@ -26,12 +26,22 @@ const MAX_INFO_ITEMS: usize = 5;
 )]
 pub fn render(frame: &mut Frame<'_>, area: Rect, state: &State, view: &View<'_>) {
     let theme = view.theme;
+    let active_skin = state.active_skin(view.now, view.tz);
     let block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(skin::border_type(active_skin))
         .border_style(theme.border(false))
         .title(Span::styled(" Info ", theme.muted()));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    skin::decorate_border(
+        frame.buffer_mut(),
+        area,
+        active_skin,
+        theme,
+        state.colors(),
+        false,
+        view.logo_time,
+    );
     let Some(open) = &state.open else {
         return;
     };

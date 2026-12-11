@@ -11,17 +11,17 @@ expression: "snapshot(&draw(&with_palette(\":\"), 100, 30))"
 │           │──────────────────────────────────────────────────────────────────────────│────────── │
 │           │ Appearance                                                               │           │
 │           │▌  Colours ›                                    auto (truecolor detected) │           │
-│           │   Emoji ›                                                           auto │           │
-│           │   Sidebar width ›                                           30 (default) │────────── │
-│           │   Reduce motion                                                      off │hursday?   │
-│           │ Messages                                                                 │ss         │
+│           │   Skin ›                                                            auto │           │
+│           │   Emoji ›                                                           auto │────────── │
+│           │   Sidebar width ›                                           30 (default) │hursday?   │
+│           │   Reduce motion                                                      off │ss         │
+│           │ Messages                                                                 │           │
 │           │   Message layout ›                                                 * IRC │           │
 │           │   Timestamps ›                                                * absolute │           │
 │           │ Bubbles                                                                  │           │
-│           │   Bubble style                                       bubbles layout only │           │
-│           │   Bubble padding                                     bubbles layout only │────────── │
-│           │   Match bubble widths                                bubbles layout only │ast week   │
-│           │   Message density                                    bubbles layout only │bring your │
+│           │   Bubble style                                       bubbles layout only │────────── │
+│           │   Bubble padding                                     bubbles layout only │ast week   │
+│           │   Match bubble widths                                bubbles layout only │bring your │
 │           ╰──────────────────────────────────────────────────────────────────────────╯for your   │
 │                            ││                  fingers.                                          │
 │                            ││ 17:54        You On my way ✓                                       │

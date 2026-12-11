@@ -185,6 +185,40 @@ fn every_theme_is_found_by_its_name() {
 }
 
 #[test]
+fn skin_palettes_are_readable_on_dark_light_and_256_colours() {
+    use faro_core::config::ActiveSkin;
+    for &skin in ActiveSkin::ALL {
+        for base in [Theme::faro_dark(), Theme::faro_light()] {
+            for depth in [ColorDepth::Truecolor, ColorDepth::Indexed256] {
+                let theme = base.clone().with_skin(skin, depth);
+                let slack = if depth == ColorDepth::Indexed256 {
+                    0.85
+                } else {
+                    1.0
+                };
+                let failures = check_contrast(&theme, slack);
+                assert!(
+                    failures.is_empty(),
+                    "{skin:?} on {} ({depth:?}): {failures:#?}",
+                    base.name
+                );
+            }
+        }
+        assert!(
+            Theme::system()
+                .with_skin(skin, ColorDepth::Truecolor)
+                .terminal_palette
+        );
+        assert_eq!(
+            Theme::faro_dark()
+                .with_skin(skin, ColorDepth::Ansi16)
+                .background,
+            Theme::faro_dark().background
+        );
+    }
+}
+
+#[test]
 fn the_config_help_names_every_faro_theme() {
     let help = faro_core::config::setting(faro_core::config::key::THEME)
         .unwrap()

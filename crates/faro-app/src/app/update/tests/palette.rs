@@ -260,9 +260,10 @@ fn prefixes_jump_into_a_category() {
 }
 
 /// `Settings ›` with nothing typed: every setting under its section.
-const SETTINGS_LIST: [&str; 44] = [
+const SETTINGS_LIST: [&str; 45] = [
     "Appearance",
     "Colours",
+    "Skin",
     "Emoji",
     "Sidebar width",
     "Reduce motion",
@@ -393,7 +394,7 @@ fn headers_are_skipped() {
     press(&mut state, KeyCode::Down);
     press(&mut state, KeyCode::Down);
     assert_eq!(selected_title(&state), "Colours", "wraps past Appearance");
-    for _ in 0..6 {
+    for _ in 0..7 {
         press(&mut state, KeyCode::Down);
     }
     assert_eq!(selected_title(&state), "Bell", "skips Notifications");
@@ -716,8 +717,8 @@ fn mouse_picks_a_result_or_closes() {
     let mut state = loaded_state();
     palette_open(&mut state, "@");
     state.geometry.palette = Some(PaletteGeometry {
-        area: Rect::new(10, 2, 60, 14),
-        list: Rect::new(11, 5, 58, 10),
+        area: Rect::new(10, 2, 60, 16),
+        list: Rect::new(11, 5, 58, 12),
         offset: 0,
     });
     let click = |column, row| {
@@ -741,11 +742,11 @@ fn mouse_picks_a_result_or_closes() {
     update(&mut state, click(20, 5));
     assert_eq!(level(&state), Level::Settings);
     assert_eq!(selected_title(&state), "Colours");
-    update(&mut state, click(20, 9));
+    update(&mut state, click(20, 10));
     assert_eq!(selected_title(&state), "Reduce motion");
     assert!(state.config.reduce_motion);
     // A click on a disabled setting does nothing either.
-    update(&mut state, click(20, 15));
+    update(&mut state, click(20, 16));
     assert_eq!(selected_title(&state), "Reduce motion");
     assert!(state.config.messages.bubble_padding);
     update(&mut state, click(2, 20));
@@ -1038,6 +1039,29 @@ fn moving_through_a_visual_setting_previews_its_values() {
     assert_eq!(state.colors(), ColorDepth::Ansi16);
     press(&mut state, KeyCode::Esc);
     assert_eq!(state.colors(), state.env.colors);
+
+    // Skins preview live and save on Enter.
+    assert_eq!(state.skin(), faro_core::config::Skin::Auto);
+    palette_open(&mut state, ":skin");
+    enter(&mut state);
+    typed(&mut state, "festive");
+    assert_eq!(state.skin(), faro_core::config::Skin::Festive);
+    assert_eq!(
+        state.config.ui.skin,
+        faro_core::config::Skin::Auto,
+        "not chosen yet"
+    );
+    press(&mut state, KeyCode::Esc);
+    assert_eq!(state.skin(), faro_core::config::Skin::Auto);
+    palette_open(&mut state, ":skin");
+    enter(&mut state);
+    let effects = pick(&mut state, "spooky");
+    assert_eq!(state.config.ui.skin, faro_core::config::Skin::Spooky);
+    assert_eq!(state.skin(), faro_core::config::Skin::Spooky);
+    assert_eq!(
+        effects,
+        vec![saved(key::SKIN, ConfigValue::Text("spooky".into()))]
+    );
 }
 
 #[test]
@@ -1176,7 +1200,7 @@ fn left_and_right_cycle_setting_values_in_place_at_settings_level() {
     );
 
     // Move down to Bell (a switch) and cycle with Right and Left.
-    for _ in 0..6 {
+    for _ in 0..7 {
         press(&mut state, KeyCode::Down);
     }
     assert_eq!(selected_title(&state), "Bell");

@@ -4,14 +4,14 @@ use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, Paragraph};
+use ratatui::widgets::{Block, Paragraph};
 
 use faro_core::config::{Avatars, TimestampFormat};
 use faro_core::domain::{ConversationId, Direction, Message, Timestamp};
 use faro_core::store::{ConversationSummary, NotifyLevel};
 
 use super::text::{self, sanitize, truncate};
-use super::{View, messages};
+use super::{View, messages, skin};
 use crate::app::state::{Focus, Geometry, Section, SidebarRow, SidebarView, State};
 
 /// Visible two-row avatar slots captured when the sidebar renders, so profile
@@ -46,18 +46,31 @@ pub(super) fn render(
         (SidebarView::Chats, true) => " Conversations · allowlist ",
         (SidebarView::Archive, _) => " Archive ",
     };
+    let active_skin = state.active_skin(view.now, view.tz);
+    let resizing = state.resize.hover || state.resize.dragging.is_some();
     // Lit while the pointer is on its edge or dragging it (D156).
-    let border = if state.resize.hover || state.resize.dragging.is_some() {
+    let border = if resizing {
         Style::new().fg(theme.accent)
     } else {
         theme.border(focused)
     };
     let block = Block::bordered()
-        .border_type(BorderType::Rounded)
+        .border_type(skin::border_type(active_skin))
         .border_style(border)
         .title(Span::styled(title, title_style));
     let inner = block.inner(area);
     frame.render_widget(block, area);
+    if !resizing {
+        skin::decorate_border(
+            frame.buffer_mut(),
+            area,
+            active_skin,
+            theme,
+            state.colors(),
+            focused,
+            view.logo_time,
+        );
+    }
     geometry.sidebar = Some(inner);
 
     if state.loading {
@@ -303,11 +316,17 @@ fn rows(state: &State, view: &View<'_>, width: usize) -> Vec<Row> {
         ));
     }
     let mut current = None;
+    let active_skin = state.active_skin(view.now, view.tz);
+    let header_prefix = skin::section_prefix(active_skin);
+    let header_style = skin::section_style(active_skin, theme);
     for summary in &listed {
         let section = state.section(summary);
         if headed && current != Some(section) {
             current = Some(section);
-            rows.push(Row::label(section_label(section), theme.muted()));
+            rows.push(Row::label(
+                format!("{header_prefix}{}", section_name(section)),
+                header_style,
+            ));
         }
         rows.push(row(state, view, summary, highlighted, width));
     }
@@ -345,15 +364,15 @@ fn rows(state: &State, view: &View<'_>, width: usize) -> Vec<Row> {
     rows
 }
 
-fn section_label(section: Section) -> &'static str {
+fn section_name(section: Section) -> &'static str {
     match section {
-        Section::Pinned => " ─ Pinned",
-        Section::Recent => " ─ Recent",
-        Section::Request => " ─ Message requests",
-        Section::Archived => " ─ Archived",
-        Section::Hidden => " ─ Hidden until a message",
-        Section::NotAllowed => " ─ Not on the allowlist",
-        Section::Blocked => " ─ Blocked",
+        Section::Pinned => "Pinned",
+        Section::Recent => "Recent",
+        Section::Request => "Message requests",
+        Section::Archived => "Archived",
+        Section::Hidden => "Hidden until a message",
+        Section::NotAllowed => "Not on the allowlist",
+        Section::Blocked => "Blocked",
     }
 }
 

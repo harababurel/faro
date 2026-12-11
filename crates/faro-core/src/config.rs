@@ -147,6 +147,80 @@ choice! {
 }
 
 choice! {
+    /// Visual skin for the lighthouse screen and pane borders.
+    Skin {
+        /// Switch automatically by calendar date (`sakura` in April, `spooky`
+        /// in late October, `festive` in December/early January, `default`
+        /// the rest of the year).
+        #[default]
+        Auto = "auto",
+        /// Classic red-and-white coastal lighthouse and rounded borders.
+        Default = "default",
+        /// Snow-capped lighthouse, drifting snow, and warm fairy lights.
+        Festive = "festive",
+        /// Haunted stone tower, crescent moon, bats, and double borders.
+        Spooky = "spooky",
+        /// Driving rain, choppy waves, occasional lightning, and sharp borders.
+        Storm = "storm",
+        /// Drifting cherry-blossom petals and soft twilight accents.
+        Sakura = "sakura",
+    }
+}
+
+/// Concrete skin drawn on screen after resolving [`Skin::Auto`] for a date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ActiveSkin {
+    #[default]
+    Default,
+    Festive,
+    Spooky,
+    Storm,
+    Sakura,
+}
+
+impl ActiveSkin {
+    pub const ALL: &'static [Self] = &[
+        Self::Default,
+        Self::Festive,
+        Self::Spooky,
+        Self::Storm,
+        Self::Sakura,
+    ];
+
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::Festive => "festive",
+            Self::Spooky => "spooky",
+            Self::Storm => "storm",
+            Self::Sakura => "sakura",
+        }
+    }
+}
+
+impl Skin {
+    /// Resolve `self` to a concrete [`ActiveSkin`] for local `(month, day)`
+    /// (`month` in `1..=12`, `day` in `1..=31`).
+    #[must_use]
+    pub const fn resolve_month_day(self, month: i8, day: i8) -> ActiveSkin {
+        match self {
+            Self::Auto => match (month, day) {
+                (4, 1..=20) => ActiveSkin::Sakura,
+                (10, 20..=31) | (11, 1) => ActiveSkin::Spooky,
+                (12, 10..=31) | (1, 1..=5) => ActiveSkin::Festive,
+                _ => ActiveSkin::Default,
+            },
+            Self::Default => ActiveSkin::Default,
+            Self::Festive => ActiveSkin::Festive,
+            Self::Spooky => ActiveSkin::Spooky,
+            Self::Storm => ActiveSkin::Storm,
+            Self::Sakura => ActiveSkin::Sakura,
+        }
+    }
+}
+
+choice! {
     /// How desktop notifications are sent (DESIGN.md §8).
     DesktopNotifications {
         #[default]
@@ -243,6 +317,7 @@ pub struct Config {
 pub struct Ui {
     pub emoji: EmojiChoice,
     pub colors: ColorChoice,
+    pub skin: Skin,
     /// Columns for the conversation list, borders included (D156). Drawn
     /// narrower when the terminal can't fit it beside the chat.
     pub sidebar_width: u16,
@@ -259,6 +334,7 @@ impl Default for Ui {
         Self {
             emoji: EmojiChoice::default(),
             colors: ColorChoice::default(),
+            skin: Skin::default(),
             sidebar_width: SIDEBAR_WIDTH,
         }
     }
@@ -464,6 +540,7 @@ pub mod key {
     pub const REDUCE_MOTION: &str = "reduce_motion";
     pub const EMOJI: &str = "ui.emoji";
     pub const COLORS: &str = "ui.colors";
+    pub const SKIN: &str = "ui.skin";
     pub const SIDEBAR_WIDTH: &str = "ui.sidebar_width";
     pub const ALLOWLIST: &str = "conversations.allowlist";
     pub const RESTORE_SESSION: &str = "conversations.restore_session";
@@ -607,6 +684,16 @@ pub static SETTINGS: &[Setting] = &[
         get: |c| text(c.ui.colors),
         set: |c, v| {
             c.ui.colors = choice(v)?;
+            Ok(())
+        },
+    },
+    Setting {
+        path: key::SKIN,
+        help: "Visual skin for the lighthouse and pane borders: \"auto\" (switches by \
+               calendar date), \"default\", \"festive\", \"spooky\", \"storm\" or \"sakura\".",
+        get: |c| text(c.ui.skin),
+        set: |c, v| {
+            c.ui.skin = choice(v)?;
             Ok(())
         },
     },

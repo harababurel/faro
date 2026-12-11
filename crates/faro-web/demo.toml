@@ -2,6 +2,11 @@
 # config.toml. Built into the wasm module; settings changed in the demo last
 # for the visit (D-c).
 
+# Pin the poster/demo skin so the static site poster and live web demo always
+# match regardless of the calendar date. Visitors can still switch skins in Ctrl+P.
+[ui]
+skin = "default"
+
 # Voice notes get the demo's canned transcripts, marked [demo] (no speech
 # recognition, nothing sent anywhere).
 [voice]

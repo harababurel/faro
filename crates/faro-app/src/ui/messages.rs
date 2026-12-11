@@ -357,12 +357,29 @@ fn block(context: &Context<'_>, i: usize) -> Block {
     let previous = i.checked_sub(1).and_then(|p| open.messages.get(p));
     let date = date_of_message(message, view);
     let new_day = previous.is_none_or(|p| date_of_message(p, view) != date);
+    let active_skin = state.active_skin(view.now, view.tz);
     if new_day {
-        block.push(rule(&day_label(date, *today), *width, view.theme.muted()));
+        block.push(super::skin::rule_line(
+            &day_label(date, *today),
+            *width,
+            view.theme.muted(),
+            active_skin,
+            view.theme,
+            state.colors(),
+            false,
+        ));
     }
     if open.unread_marker == Some(message.reference()) {
         let style = Style::new().fg(view.theme.unread);
-        block.push(rule("new messages", *width, style));
+        block.push(super::skin::rule_line(
+            "new messages",
+            *width,
+            style,
+            active_skin,
+            view.theme,
+            state.colors(),
+            true,
+        ));
     }
     let continued = continues(context, i);
     let rules = match state.message_layout() {
@@ -1184,16 +1201,6 @@ pub(super) fn reactions(message: &Message) -> String {
 }
 
 /// `── label ──` centred across `width`.
-fn rule(label: &str, width: usize, style: Style) -> Line<'static> {
-    let label = format!(" {label} ");
-    let side = width.saturating_sub(super::text::width(&label));
-    let left = side / 2;
-    Line::from(Span::styled(
-        format!("{}{label}{}", "─".repeat(left), "─".repeat(side - left)),
-        style,
-    ))
-}
-
 pub(super) fn zoned(ts: jiff::Timestamp, view: &View<'_>) -> jiff::Zoned {
     ts.to_zoned(view.tz.clone())
 }
@@ -1318,7 +1325,16 @@ mod tests {
 
     #[test]
     fn rules_fill_the_width() {
-        let line = rule("Today", 21, Style::new());
+        let theme = crate::theme::Theme::faro_dark();
+        let line = super::super::skin::rule_line(
+            "Today",
+            21,
+            Style::new(),
+            faro_core::config::ActiveSkin::Default,
+            &theme,
+            crate::theme::ColorDepth::Truecolor,
+            false,
+        );
         assert_eq!(line.to_string(), "─────── Today ───────");
     }
 }

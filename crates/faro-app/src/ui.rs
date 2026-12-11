@@ -1,6 +1,6 @@
 //! Views (DESIGN.md §7.1): pure functions from `State` to a frame. No I/O here.
 
-use faro_core::config::SIDEBAR_WIDTH_MAX;
+use faro_core::config::{ActiveSkin, SIDEBAR_WIDTH_MAX};
 use jiff::tz::TimeZone;
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
@@ -21,6 +21,7 @@ mod palette;
 mod popup;
 pub mod shortcodes;
 mod sidebar;
+pub(crate) mod skin;
 #[cfg(test)]
 mod tests;
 pub mod text;
@@ -58,6 +59,17 @@ const RIGHT_MIN_TERMINAL: u16 = 110;
 /// sizes and the normalised scroll position; see `Geometry`).
 pub fn render(frame: &mut Frame<'_>, state: &State, view: &View<'_>) -> Geometry {
     emoji::set_mode(state.env.emoji.mode);
+    let active_skin = state.active_skin(view.now, view.tz);
+    let skinned_theme;
+    let view = if active_skin == ActiveSkin::Default {
+        view
+    } else {
+        skinned_theme = view.theme.clone().with_skin(active_skin, state.colors());
+        &View {
+            theme: &skinned_theme,
+            ..*view
+        }
+    };
     let mut geometry = Geometry::default();
     let area = frame.area();
     frame.render_widget(Block::new().style(view.theme.base()), area);

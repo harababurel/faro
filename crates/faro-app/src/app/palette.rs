@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use faro_core::config::{
     AutoDownload, Avatars, BubbleStyle, Choice as _, ColorChoice, DesktopNotifications,
     EmojiChoice, InlineImages, MessageDensity, NotificationPrivacy, SIDEBAR_WIDTH_MAX,
-    SIDEBAR_WIDTH_MIN, TimestampFormat, TranscribeMode, key,
+    SIDEBAR_WIDTH_MIN, Skin, TimestampFormat, TranscribeMode, key,
 };
 use faro_core::domain::{ConversationId, MessageRef, ServiceId};
 use faro_core::store::{NotifyLevel, RemoteTranscription, SearchHit};
@@ -193,6 +193,7 @@ pub enum SettingsGroup {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Setting {
     Colors,
+    Skin,
     Emoji,
     /// `[ui] sidebar_width` (D156).
     SidebarWidth,
@@ -393,6 +394,7 @@ impl SettingsGroup {
         match self {
             Self::Appearance => &[
                 Setting::Colors,
+                Setting::Skin,
                 Setting::Emoji,
                 Setting::SidebarWidth,
                 Setting::ReduceMotion,
@@ -444,6 +446,7 @@ impl Setting {
     pub const fn title(self) -> &'static str {
         match self {
             Self::Colors => "Colours",
+            Self::Skin => "Skin",
             Self::Emoji => "Emoji",
             Self::SidebarWidth => "Sidebar width",
             Self::Layout => "Message layout",
@@ -484,6 +487,7 @@ impl Setting {
     pub const fn key(self) -> &'static str {
         match self {
             Self::Colors => key::COLORS,
+            Self::Skin => key::SKIN,
             Self::Emoji => key::EMOJI,
             Self::SidebarWidth => key::SIDEBAR_WIDTH,
             Self::Layout => key::LAYOUT,
@@ -571,6 +575,7 @@ impl Setting {
                 (!state.config.conversations.previews).then_some("needs message previews")
             }
             Self::Colors
+            | Self::Skin
             | Self::Emoji
             | Self::Layout
             | Self::Timestamps
@@ -603,6 +608,7 @@ impl Setting {
             | Self::TranscribeRemoteModel
             | Self::SidebarWidth => true,
             Self::Colors
+            | Self::Skin
             | Self::Emoji
             | Self::Layout
             | Self::BubbleStyle
@@ -651,6 +657,7 @@ impl Setting {
             | Self::PasteFromSystem
             | Self::UpdateCheck => true,
             Self::Colors
+            | Self::Skin
             | Self::Emoji
             | Self::SidebarWidth
             | Self::Avatars
@@ -680,6 +687,7 @@ impl Setting {
     pub const fn previews(self) -> bool {
         match self {
             Self::Colors
+            | Self::Skin
             | Self::SidebarWidth
             | Self::Avatars
             | Self::Layout
@@ -759,6 +767,7 @@ pub enum PaletteCommand {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingChoice {
     Colors(ColorChoice),
+    Skin(Skin),
     /// Columns (D156); typed values go through `ItemKind::SetText`.
     SidebarWidth(u16),
     Layout(MessageLayout),
@@ -2151,6 +2160,7 @@ fn transcription_note(state: &State, level: Level) -> Option<String> {
                                             /audio/transcriptions endpoint."
                 .to_owned(),
             Setting::Colors
+            | Setting::Skin
             | Setting::Emoji
             | Setting::SidebarWidth
             | Setting::Layout
@@ -2263,6 +2273,14 @@ fn value_detail(state: &State, choice: SettingChoice) -> &'static str {
             TranscribeMode::Local => "Whisper on this computer",
             TranscribeMode::Remote => "an API you choose; each chat asks first",
         },
+        SettingChoice::Skin(skin) => match skin {
+            Skin::Auto => "switches by calendar date",
+            Skin::Default => "classic coastal lighthouse",
+            Skin::Festive => "snowfall and warm fairy lights",
+            Skin::Spooky => "haunted tower, moon and bats",
+            Skin::Storm => "driving rain, high waves and lightning",
+            Skin::Sakura => "drifting spring blossom petals",
+        },
         SettingChoice::Colors(_)
         | SettingChoice::Layout(_)
         | SettingChoice::BubbleStyle(_)
@@ -2331,6 +2349,7 @@ fn values(state: &State, setting: Setting) -> Vec<(SettingChoice, String, bool)>
                 (SettingChoice::Colors(c), title, state.config.ui.colors == c)
             })
             .collect(),
+        Setting::Skin => choice_values(Skin::ALL, state.config.ui.skin, SettingChoice::Skin),
         Setting::Emoji => choice_values(
             EmojiChoice::ALL,
             state.config.ui.emoji,
@@ -2475,6 +2494,7 @@ fn switch_values(state: &State, setting: Setting) -> Vec<(SettingChoice, String,
         ),
         Setting::UpdateCheck => (SettingChoice::UpdateCheck, config.updates.check),
         Setting::Colors
+        | Setting::Skin
         | Setting::Emoji
         | Setting::Layout
         | Setting::BubbleStyle
@@ -2556,6 +2576,7 @@ fn transcription_values(state: &State, setting: Setting) -> Vec<(SettingChoice, 
             })
             .collect(),
         Setting::Colors
+        | Setting::Skin
         | Setting::Emoji
         | Setting::Layout
         | Setting::BubbleStyle

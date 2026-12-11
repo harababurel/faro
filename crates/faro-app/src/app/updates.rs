@@ -852,6 +852,7 @@ fn setting_group_changed(state: &State, setting: Setting) -> bool {
         }
         Setting::Allowlist => state.list.allowlist,
         Setting::Colors
+        | Setting::Skin
         | Setting::Emoji
         | Setting::SidebarWidth
         | Setting::BubbleStyle
@@ -902,6 +903,7 @@ fn setting_active(state: &State, setting: Setting) -> bool {
         Setting::AutoLock => state.config.security.auto_lock_mins > 0,
         Setting::Layout => true,
         Setting::Colors
+        | Setting::Skin
         | Setting::Emoji
         | Setting::BubbleStyle
         | Setting::BubblePadding

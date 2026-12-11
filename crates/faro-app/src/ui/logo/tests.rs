@@ -1,5 +1,6 @@
 //! The logo's pictures and the choice of form by pane size (D61).
 
+use faro_core::config::ActiveSkin;
 use ratatui::layout::Rect;
 use ratatui::style::Color;
 use unicode_width::UnicodeWidthChar as _;
@@ -9,7 +10,11 @@ use super::{Note, STILL, TAGLINE, Tier, choose, width_of};
 use crate::theme::{ColorDepth, Theme};
 
 fn on(theme: &Theme, depth: ColorDepth) -> Art {
-    Art::new(&theme.clone().for_depth(depth), depth).unwrap()
+    on_skin(theme, depth, ActiveSkin::Default)
+}
+
+fn on_skin(theme: &Theme, depth: ColorDepth, skin: ActiveSkin) -> Art {
+    Art::with_skin(&theme.clone().for_depth(depth), depth, skin).unwrap()
 }
 
 fn dark() -> Art {
@@ -20,22 +25,26 @@ fn light() -> Art {
     on(&Theme::faro_light(), ColorDepth::Truecolor)
 }
 
-/// Every picture the logo draws, at a few moments of the animation.
+/// Every picture the logo draws, across all skins and a few moments of the animation.
 fn pictures() -> Vec<Picture> {
-    let mut all = vec![
-        dark().wordmark(1),
-        dark().wordmark(2),
-        light().wordmark(2),
-        art::small(&Theme::system()),
-        art::small(&Theme::faro_dark()),
-    ];
-    for art in [
-        dark(),
-        light(),
-        on(&Theme::faro_dark(), ColorDepth::Indexed256),
-    ] {
-        for step in 0..40 {
-            all.push(art.lighthouse(STILL + f64::from(step) * 0.17));
+    let mut all = Vec::new();
+    for &skin in ActiveSkin::ALL {
+        all.push(on_skin(&Theme::faro_dark(), ColorDepth::Truecolor, skin).wordmark(1));
+        all.push(on_skin(&Theme::faro_dark(), ColorDepth::Truecolor, skin).wordmark(2));
+        all.push(on_skin(&Theme::faro_light(), ColorDepth::Truecolor, skin).wordmark(2));
+        all.push(art::small_skinned(&Theme::system(), skin));
+        all.push(art::small_skinned(&Theme::faro_dark(), skin));
+        for art in [
+            on_skin(&Theme::faro_dark(), ColorDepth::Truecolor, skin),
+            on_skin(&Theme::faro_light(), ColorDepth::Truecolor, skin),
+            on_skin(&Theme::faro_dark(), ColorDepth::Indexed256, skin),
+        ] {
+            if let Some(sky) = art.ambient_sky(80, 24, STILL) {
+                all.push(sky);
+            }
+            for step in 0..25 {
+                all.push(art.lighthouse(STILL + f64::from(step) * 0.17));
+            }
         }
     }
     all
@@ -70,9 +79,34 @@ fn sizes_match_the_prototype() {
 
 #[test]
 fn the_still_frame_is_always_the_same_and_the_animation_moves() {
-    assert_eq!(dark().lighthouse(STILL), dark().lighthouse(STILL));
-    for later in [0.1, 0.5, 2.0] {
-        assert_ne!(dark().lighthouse(STILL), dark().lighthouse(STILL + later));
+    for &skin in ActiveSkin::ALL {
+        let art = on_skin(&Theme::faro_dark(), ColorDepth::Truecolor, skin);
+        assert_eq!(art.lighthouse(STILL), art.lighthouse(STILL), "{skin:?}");
+        for later in [0.1, 0.5, 2.0] {
+            assert_ne!(
+                art.lighthouse(STILL),
+                art.lighthouse(STILL + later),
+                "{skin:?} at +{later}"
+            );
+        }
+    }
+}
+
+#[test]
+fn every_skin_draws_a_distinct_lighthouse_and_wordmark() {
+    let frames: Vec<Picture> = ActiveSkin::ALL
+        .iter()
+        .map(|&skin| on_skin(&Theme::faro_dark(), ColorDepth::Truecolor, skin).lighthouse(STILL))
+        .collect();
+    let words: Vec<Picture> = ActiveSkin::ALL
+        .iter()
+        .map(|&skin| on_skin(&Theme::faro_dark(), ColorDepth::Truecolor, skin).wordmark(2))
+        .collect();
+    for i in 0..frames.len() {
+        for j in (i + 1)..frames.len() {
+            assert_ne!(frames[i], frames[j], "skins {i} and {j} lighthouse match");
+            assert_ne!(words[i], words[j], "skins {i} and {j} wordmark match");
+        }
     }
 }
 
@@ -114,8 +148,14 @@ fn the_logo_s_own_colours_at_truecolor_and_their_nearest_at_256() {
 
 #[test]
 fn no_art_where_the_colours_are_the_terminal_s() {
-    assert_eq!(Art::new(&Theme::system(), ColorDepth::Truecolor), None);
-    assert_eq!(Art::new(&Theme::faro_dark(), ColorDepth::Ansi16), None);
+    assert_eq!(
+        Art::with_skin(&Theme::system(), ColorDepth::Truecolor, ActiveSkin::Default),
+        None
+    );
+    assert_eq!(
+        Art::with_skin(&Theme::faro_dark(), ColorDepth::Ansi16, ActiveSkin::Default),
+        None
+    );
     // The small one is drawn in the theme's roles instead.
     let theme = Theme::system();
     let small = art::small(&theme);

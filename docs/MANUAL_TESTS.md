@@ -878,3 +878,10 @@ Notes (version, OS, terminal, what went wrong):
 Notes (version, OS, terminal, what went wrong):
 
 - 2026-12-10, owner, iPad Pro Blink Shell → ssh → tmux (personal account): no 8-character hex IDs shown; `faro.log` confirmed `read contacts from Signal's storage contacts=23 groups=1` and `groups from Signal's storage are up to date added=0`. Also fixed missing `Note to self` seeding (`df44e9d`).
+
+## Visual skins (`[ui] skin`)
+
+- [ ] **Live preview & persistence (`Ctrl+P` › Settings › Skin):** with no chat open (so the lighthouse is visible), open `Ctrl+P` › *Settings › Skin* and arrow through `auto`, `default`, `festive`, `spooky`, `storm`, and `sakura`: each skin switches the colour palette, full-pane ambient sky, lighthouse animation, wordmark gradient, and pane/palette borders live (`festive` midnight blue + snowfall & fairy lights, `spooky` midnight violet + moon/bats/wisps & double borders, `storm` slate navy + rain/lightning & thick borders, `sakura` twilight rose + drifting petals). Pressing `Esc` reverts; pressing `Enter` saves `[ui] skin` to `config.toml`.
+- [ ] **Chat palettes, dividers, light themes & `reduce_motion`:** open a chat under each skin (`festive`, `spooky`, `storm`, `sakura`) on both a dark (`faro-dark`) and light (`faro-light`) theme, and toggle *Reduce motion*: bubbles, date/unread dividers, sidebar section headers, and input borders match the skin with zero alignment shifts (including in Blink/tmux/mosh), and `reduce_motion` freezes the full-pane sky and lighthouse cleanly.
+
+Notes (version, OS, terminal, what went wrong):

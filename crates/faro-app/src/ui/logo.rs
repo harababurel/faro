@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+use faro_core::config::ActiveSkin;
 use ratatui::Frame;
 use ratatui::buffer::Buffer;
 use ratatui::layout::{Position, Rect};
@@ -132,7 +133,8 @@ pub fn render(
     geometry: &mut Geometry,
 ) {
     let theme = view.theme;
-    let art = Art::new(theme, state.colors());
+    let skin = state.active_skin(view.now, view.tz);
+    let art = Art::with_skin(theme, state.colors(), skin);
     let tagline = width_of(TAGLINE);
     let mut notes = notes(state, geometry);
     let tier = choose(area, art.is_some(), tagline, &mut notes);
@@ -143,13 +145,19 @@ pub fn render(
     let t = view.logo_time.unwrap_or(STILL);
     let version = version_text();
     let buffer = frame.buffer_mut();
+    if let Some(sky) = art.and_then(|a| a.ambient_sky(area.width, area.height, t)) {
+        draw_picture(buffer, area, area.x, area.y, &sky, theme);
+        // Clear the logo block so the lighthouse's own scene doesn't double up
+        // on the ambient particles behind it.
+        clear_rect(buffer, block, theme);
+    }
     match (tier, art) {
         (Tier::Full, Some(art)) => draw_full(buffer, area, block, art, t, theme, &version),
         (Tier::Stacked(scale), Some(art)) => {
             draw_stacked(buffer, area, block, (art, scale, t), theme, &version);
         }
         (Tier::Full | Tier::Stacked(_), None) | (Tier::Small, _) => {
-            draw_small(buffer, area, block, theme, &version);
+            draw_small(buffer, area, block, theme, skin, &version);
         }
         (Tier::Word, _) => draw_text(buffer, area, centred(area, w), top, WORD, brand(theme)),
     }
@@ -298,8 +306,15 @@ fn draw_stacked(
     }
 }
 
-fn draw_small(buffer: &mut Buffer, area: Rect, block: Rect, theme: &Theme, version: &str) {
-    let picture = art::small(theme);
+fn draw_small(
+    buffer: &mut Buffer,
+    area: Rect,
+    block: Rect,
+    theme: &Theme,
+    skin: ActiveSkin,
+    version: &str,
+) {
+    let picture = art::small_skinned(theme, skin);
     if block.width > SMALL_WIDTH {
         // Beside: the word level with the tower, the tagline under it.
         draw_picture(buffer, area, block.x, block.y, &picture, theme);
@@ -341,26 +356,19 @@ fn draw_notes(buffer: &mut Buffer, area: Rect, top: u16, notes: &[Note], theme: 
     for (y, note) in (top..).zip(notes) {
         match note {
             Note::Status(text) => {
-                draw_text(
-                    buffer,
-                    area,
-                    centred(area, width_of(text)),
-                    y,
-                    text,
-                    theme.muted(),
-                );
+                let w = width_of(text);
+                let x = centred(area, w);
+                clear_text_halo(buffer, area, x, y, w, theme);
+                draw_text(buffer, area, x, y, text, theme.muted());
             }
             Note::Update(text) => {
-                draw_text(
-                    buffer,
-                    area,
-                    centred(area, width_of(text)),
-                    y,
-                    text,
-                    Style::new().fg(theme.accent),
-                );
+                let w = width_of(text);
+                let x = centred(area, w);
+                clear_text_halo(buffer, area, x, y, w, theme);
+                draw_text(buffer, area, x, y, text, Style::new().fg(theme.accent));
             }
             Note::Hint(key, label) => {
+                clear_text_halo(buffer, area, left, y, keys + 2 + labels, theme);
                 let pad = usize::from(keys - width_of(key));
                 let line = Line::from(vec![
                     Span::styled(
@@ -373,6 +381,14 @@ fn draw_notes(buffer: &mut Buffer, area: Rect, top: u16, notes: &[Note], theme: 
             }
         }
     }
+}
+
+/// Clear the cells of a note line (plus 1 cell on each side) so ambient sky
+/// dots never crowd the text.
+fn clear_text_halo(buffer: &mut Buffer, area: Rect, x: u16, y: u16, w: u16, theme: &Theme) {
+    let left = x.saturating_sub(1);
+    let rect = Rect::new(left, y, w.saturating_add(2), 1).intersection(area);
+    clear_rect(buffer, rect, theme);
 }
 
 /// How the word is written outside the wordmark.
@@ -412,6 +428,17 @@ pub const SMALL_SIZE: (u16, u16) = (art::SMALL_WIDTH, art::SMALL_HEIGHT);
 /// `area`.
 pub fn draw_small_lighthouse(buffer: &mut Buffer, area: Rect, x: u16, y: u16, theme: &Theme) {
     draw_picture(buffer, area, x, y, &art::small(theme), theme);
+}
+
+fn clear_rect(buffer: &mut Buffer, rect: Rect, theme: &Theme) {
+    let base = theme.base();
+    for y in rect.top()..rect.bottom() {
+        for x in rect.left()..rect.right() {
+            if let Some(cell) = buffer.cell_mut(Position::new(x, y)) {
+                cell.set_char(' ').set_style(base);
+            }
+        }
+    }
 }
 
 fn draw_picture(buffer: &mut Buffer, area: Rect, x: u16, y: u16, picture: &Picture, theme: &Theme) {

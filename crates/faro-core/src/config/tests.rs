@@ -50,6 +50,8 @@ fn key_constants_name_settings() {
         key::THEME,
         key::REDUCE_MOTION,
         key::EMOJI,
+        key::COLORS,
+        key::SKIN,
         key::SIDEBAR_WIDTH,
         key::ALLOWLIST,
         key::RESTORE_SESSION,
@@ -87,6 +89,33 @@ fn image_protocol_choices_parse_and_write_back() {
         assert!(written.contains("# keep this comment"));
         assert_eq!(parse_fresh(&written).config.media.inline_images, *mode);
     }
+}
+
+#[test]
+fn skin_choices_parse_write_back_and_resolve_dates() {
+    for skin in Skin::ALL {
+        let parsed = parse_fresh(&format!("[ui]\nskin = \"{}\"\n", skin.name()));
+        assert_eq!(parsed.problems, vec![]);
+        assert_eq!(parsed.config.ui.skin, *skin);
+        let edit = parsed.config.edit(key::SKIN).unwrap();
+        let written = super::edit::set("", edit.path, &edit.value).unwrap();
+        assert_eq!(parse_fresh(&written).config.ui.skin, *skin);
+    }
+    assert_eq!(Config::default().ui.skin, Skin::Auto);
+    assert_eq!(Skin::Auto.resolve_month_day(4, 1), ActiveSkin::Sakura);
+    assert_eq!(Skin::Auto.resolve_month_day(4, 20), ActiveSkin::Sakura);
+    assert_eq!(Skin::Auto.resolve_month_day(4, 21), ActiveSkin::Default);
+    assert_eq!(Skin::Auto.resolve_month_day(10, 7), ActiveSkin::Default);
+    assert_eq!(Skin::Auto.resolve_month_day(10, 20), ActiveSkin::Spooky);
+    assert_eq!(Skin::Auto.resolve_month_day(11, 1), ActiveSkin::Spooky);
+    assert_eq!(Skin::Auto.resolve_month_day(11, 2), ActiveSkin::Default);
+    assert_eq!(Skin::Auto.resolve_month_day(12, 9), ActiveSkin::Default);
+    assert_eq!(Skin::Auto.resolve_month_day(12, 10), ActiveSkin::Festive);
+    assert_eq!(Skin::Auto.resolve_month_day(12, 25), ActiveSkin::Festive);
+    assert_eq!(Skin::Auto.resolve_month_day(1, 5), ActiveSkin::Festive);
+    assert_eq!(Skin::Auto.resolve_month_day(1, 6), ActiveSkin::Default);
+    assert_eq!(Skin::Storm.resolve_month_day(12, 25), ActiveSkin::Storm);
+    assert_eq!(Skin::Default.resolve_month_day(12, 25), ActiveSkin::Default);
 }
 
 #[test]

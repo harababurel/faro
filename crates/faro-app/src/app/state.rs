@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use faro_core::backend::{BackendEvent, Capabilities};
 use faro_core::config::{
-    BubbleStyle, ColorChoice, Config, InlineImages, MessageDensity, TimestampFormat, TranscribeMode,
+    ActiveSkin, BubbleStyle, ColorChoice, Config, InlineImages, MessageDensity, Skin,
+    TimestampFormat, TranscribeMode,
 };
 use faro_core::domain::{
     AttachmentRef, BodyPart, CallKind, CallState, ConnectionState, Contact, ConversationId,
@@ -2028,6 +2029,21 @@ impl State {
             Some(SettingChoice::BubbleStyle(style)) => style,
             Some(_) | None => self.config.messages.bubble_style,
         }
+    }
+
+    /// The configured (or currently previewed) skin choice.
+    pub fn skin(&self) -> Skin {
+        match self.previewed() {
+            Some(SettingChoice::Skin(skin)) => skin,
+            Some(_) | None => self.config.ui.skin,
+        }
+    }
+
+    /// The concrete skin to draw for `now` in `tz`, resolving `Skin::Auto` by
+    /// local calendar date.
+    pub fn active_skin(&self, now: jiff::Timestamp, tz: &jiff::tz::TimeZone) -> ActiveSkin {
+        let date = now.to_zoned(tz.clone()).date();
+        self.skin().resolve_month_day(date.month(), date.day())
     }
 
     /// The message density to draw: the one being previewed (D59), else the
