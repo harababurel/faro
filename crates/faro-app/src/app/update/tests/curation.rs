@@ -542,7 +542,7 @@ fn message_requests_suppress_receipts_and_typing_until_accepted_or_replied() {
     assert!(
         !effects
             .iter()
-            .any(|e| matches!(e, Effect::Backend(Command::MarkRead(_)))),
+            .any(|e| matches!(e, Effect::Backend(Command::MarkRead { .. }))),
         "must not send network read receipts for unaccepted requests: {effects:?}"
     );
     assert_eq!(
@@ -569,9 +569,10 @@ fn message_requests_suppress_receipts_and_typing_until_accepted_or_replied() {
             action: MessageRequestAction::Accept,
         }))
     );
-    assert!(effects.contains(&Effect::Backend(Command::MarkRead(vec![
-        incoming.reference()
-    ]))));
+    assert!(effects.contains(&Effect::Backend(Command::MarkRead {
+        messages: vec![incoming.reference()],
+        receipts: true,
+    })));
     assert_eq!(state.list.view, SidebarView::Chats);
     assert!(listed(&state).contains(&conv));
 }

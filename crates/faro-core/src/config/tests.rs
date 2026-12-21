@@ -125,6 +125,7 @@ fn settings_are_read() {
          [ui]\nemoji = \"compatible\"\n\
          [conversations]\nallowlist = true\n\
          [messages]\nlayout = \"irc\"\ndensity = \"compact\"\ntimestamps = \"relative\"\n\
+         read_receipts = false\n\
          [media]\nauto_download = \"all\"\ninline_images = \"halfblocks\"\n\
          [voice]\nplayer = \"mpv\"\ntranscribe = \"local\"\ntranscribe_command = \"whisper-cli\"\n\
          transcribe_model = \"medium\"\ntranscribe_language = \"en\"\ntranscribe_max_secs = 180\n\
@@ -140,6 +141,7 @@ fn settings_are_read() {
     assert_eq!(c.messages.layout, MessageLayout::Irc);
     assert_eq!(c.messages.density, MessageDensity::Compact);
     assert_eq!(c.messages.timestamps, TimestampFormat::Relative);
+    assert!(!c.messages.read_receipts);
     assert_eq!(c.media.auto_download, AutoDownload::All);
     assert_eq!(c.media.inline_images, InlineImages::Halfblocks);
     assert_eq!(c.voice.player, "mpv");

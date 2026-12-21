@@ -80,7 +80,7 @@ pub async fn execute<B: Backend>(backend: &B, command: Command) -> Option<AppEve
         command @ (Command::Fetch { .. }
         | Command::Transcribe { .. }
         | Command::FetchPicture(_)
-        | Command::MarkRead(_)
+        | Command::MarkRead { .. }
         | Command::Typing { .. }
         | Command::SetVerification { .. }
         | Command::SetDisappearingTimer { .. }
@@ -95,8 +95,8 @@ pub async fn execute<B: Backend>(backend: &B, command: Command) -> Option<AppEve
 
 async fn execute_quiet<B: Backend>(backend: &B, command: Command) {
     match command {
-        Command::MarkRead(messages) => {
-            if let Err(error) = backend.mark_read(&messages).await {
+        Command::MarkRead { messages, receipts } => {
+            if let Err(error) = backend.mark_read(&messages, receipts).await {
                 tracing::warn!(%error, count = messages.len(), "sending read receipts failed");
             }
         }

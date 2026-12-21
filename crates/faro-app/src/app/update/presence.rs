@@ -205,6 +205,9 @@ pub fn catch_up(state: &mut State) -> Vec<Effect> {
     }
     vec![
         Effect::MarkRead(id),
-        Effect::Backend(Command::MarkRead(messages)),
+        Effect::Backend(Command::MarkRead {
+            messages,
+            receipts: state.config.messages.read_receipts,
+        }),
     ]
 }

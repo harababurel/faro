@@ -29,8 +29,8 @@ fn receipts(effects: &[Effect]) -> Vec<MessageRef> {
     effects
         .iter()
         .filter_map(|e| {
-            if let Effect::Backend(Command::MarkRead(refs)) = e {
-                Some(refs.clone())
+            if let Effect::Backend(Command::MarkRead { messages, .. }) = e {
+                Some(messages.clone())
             } else {
                 None
             }
@@ -189,6 +189,24 @@ fn receipts_wait_while_the_terminal_is_unfocused() {
     assert!(effects.contains(&Effect::MarkRead(climbing())));
     assert_eq!(state.summary(climbing()).unwrap().unread, 0);
     assert_eq!(receipts(&focus(&mut state, true)), vec![]);
+}
+
+#[test]
+fn with_read_receipts_off_reads_reach_only_our_devices() {
+    let mut state = loaded_state();
+    state.config.messages.read_receipts = false;
+    let incoming = text(climbing(), BOB, fixtures::NOW_MS + 1, "you there?");
+    let effects = update(
+        &mut state,
+        AppEvent::Backend(BackendEvent::Message(incoming.clone())),
+    );
+    // Still read here and synced to the phone, but nothing to Bob.
+    assert!(effects.contains(&Effect::MarkRead(climbing())));
+    assert!(effects.contains(&Effect::Backend(Command::MarkRead {
+        messages: vec![incoming.reference()],
+        receipts: false,
+    })));
+    assert_eq!(state.summary(climbing()).unwrap().unread, 0);
 }
 
 #[test]
