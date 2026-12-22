@@ -1191,10 +1191,11 @@ impl Backend for PresageBackend {
         self.deliver(conversation, message, now).await
     }
 
-    /// One read receipt per sender, for all their messages at once, and a
-    /// read sync to our own devices so the phone clears them too (D71).
-    /// Each is tried even if another failed; the first error is returned.
-    async fn mark_read(&self, messages: &[MessageRef]) -> Result<()> {
+    /// One read receipt per sender, for all their messages at once (unless
+    /// `receipts` is off), and a read sync to our own devices so the phone
+    /// clears them too (D71). Each is tried even if another failed; the
+    /// first error is returned.
+    async fn mark_read(&self, messages: &[MessageRef], receipts: bool) -> Result<()> {
         let mut by_sender: HashMap<ServiceId, Vec<u64>> = HashMap::new();
         for message in messages {
             by_sender
@@ -1204,7 +1205,7 @@ impl Backend for PresageBackend {
         }
         let mut outcome = Ok(());
         for (sender, sent_at) in by_sender {
-            if sender == self.me {
+            if sender == self.me || !receipts {
                 continue;
             }
             let receipt = convert::read_receipt(sent_at);

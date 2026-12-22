@@ -248,7 +248,7 @@ async fn actions_towards_others_are_refused() {
             .await
     ));
     // Receipts to strangers are dropped (nothing to send: not an error).
-    assert_eq!(guarded.mark_read(&[target]).await, Ok(()));
+    assert_eq!(guarded.mark_read(&[target], true).await, Ok(()));
     // Allowed conversations reach the backend.
     let allowed = ConversationId::Direct(person(ALLOWED));
     assert!(!refused(guarded.send(allowed, msg).await));
@@ -345,7 +345,7 @@ impl Backend for Kept {
     async fn delete_for_everyone(&self, _: ConversationId, _: MessageRef) -> Result<()> {
         Ok(())
     }
-    async fn mark_read(&self, _: &[MessageRef]) -> Result<()> {
+    async fn mark_read(&self, _: &[MessageRef], _: bool) -> Result<()> {
         Ok(())
     }
     async fn send_typing(&self, _: ConversationId, _: TypingState) -> Result<()> {

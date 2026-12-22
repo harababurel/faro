@@ -395,7 +395,7 @@ impl<B: Backend> Backend for Guarded<B> {
     }
 
     /// Receipts go to each message's sender: only to people faro knows.
-    async fn mark_read(&self, messages: &[MessageRef]) -> Result<()> {
+    async fn mark_read(&self, messages: &[MessageRef], receipts: bool) -> Result<()> {
         let allowed: Vec<MessageRef> = messages
             .iter()
             .copied()
@@ -410,7 +410,7 @@ impl<B: Backend> Backend for Guarded<B> {
         if allowed.is_empty() {
             return Ok(());
         }
-        self.inner.mark_read(&allowed).await
+        self.inner.mark_read(&allowed, receipts).await
     }
 
     async fn send_typing(&self, to: ConversationId, state: TypingState) -> Result<()> {

@@ -294,7 +294,7 @@ impl Backend for MockBackend {
         self.request(|sim| sim.require_own(target)).await
     }
 
-    async fn mark_read(&self, _: &[MessageRef]) -> Result<()> {
+    async fn mark_read(&self, _: &[MessageRef], _: bool) -> Result<()> {
         self.request(|_| Ok(())).await
     }
 

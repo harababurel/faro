@@ -158,8 +158,13 @@ pub trait Backend {
         target: MessageRef,
     ) -> impl Future<Output = Result<()>>;
 
-    /// Send read receipts for these messages.
-    fn mark_read(&self, messages: &[MessageRef]) -> impl Future<Output = Result<()>>;
+    /// Mark these messages read on our other devices and, if `receipts`,
+    /// send read receipts to their senders.
+    fn mark_read(
+        &self,
+        messages: &[MessageRef],
+        receipts: bool,
+    ) -> impl Future<Output = Result<()>>;
 
     fn send_typing(
         &self,
@@ -391,7 +396,7 @@ mod tests {
         async fn delete_for_everyone(&self, _: ConversationId, _: MessageRef) -> Result<()> {
             self.capabilities().require(Capability::DeleteForEveryone)
         }
-        async fn mark_read(&self, _: &[MessageRef]) -> Result<()> {
+        async fn mark_read(&self, _: &[MessageRef], _: bool) -> Result<()> {
             Ok(())
         }
         async fn send_typing(&self, _: ConversationId, _: TypingState) -> Result<()> {

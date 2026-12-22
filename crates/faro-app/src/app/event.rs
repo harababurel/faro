@@ -433,9 +433,13 @@ pub enum Command {
         duration_secs: Option<u32>,
         voice: Voice,
     },
-    /// Read receipts for messages that have been seen (D42). No answer;
-    /// failures are only logged.
-    MarkRead(Vec<MessageRef>),
+    /// Messages that have been seen (D42): a read sync to our other devices,
+    /// and read receipts to their senders unless `receipts` is off. No
+    /// answer; failures are only logged.
+    MarkRead {
+        messages: Vec<MessageRef>,
+        receipts: bool,
+    },
     /// Our typing indicator (D42). No answer; failures are only logged.
     Typing {
         conversation: ConversationId,

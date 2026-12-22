@@ -386,6 +386,9 @@ pub struct Messages {
     pub match_widths: bool,
     pub density: MessageDensity,
     pub timestamps: TimestampFormat,
+    /// Tell senders when their messages have been read (D42). Off: only
+    /// our own devices learn it, so their unread counts still clear.
+    pub read_receipts: bool,
 }
 
 impl Default for Messages {
@@ -397,6 +400,7 @@ impl Default for Messages {
             match_widths: true,
             density: MessageDensity::default(),
             timestamps: TimestampFormat::default(),
+            read_receipts: true,
         }
     }
 }
@@ -554,6 +558,7 @@ pub mod key {
     pub const MATCH_WIDTHS: &str = "messages.match_widths";
     pub const DENSITY: &str = "messages.density";
     pub const TIMESTAMPS: &str = "messages.timestamps";
+    pub const READ_RECEIPTS: &str = "messages.read_receipts";
     pub const AUTO_DOWNLOAD: &str = "media.auto_download";
     pub const INLINE_IMAGES: &str = "media.inline_images";
     pub const PASTE_FROM_SYSTEM: &str = "media.paste_from_system";
@@ -828,6 +833,16 @@ pub static SETTINGS: &[Setting] = &[
         get: |c| text(c.messages.timestamps),
         set: |c, v| {
             c.messages.timestamps = choice(v)?;
+            Ok(())
+        },
+    },
+    Setting {
+        path: key::READ_RECEIPTS,
+        help: "Send read receipts: senders see when you've read their messages. Off: they don't, \
+               and your other devices still mark the messages read.",
+        get: |c| ConfigValue::Bool(c.messages.read_receipts),
+        set: |c, v| {
+            c.messages.read_receipts = boolean(v)?;
             Ok(())
         },
     },

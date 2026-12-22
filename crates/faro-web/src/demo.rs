@@ -449,7 +449,7 @@ mod tests {
         assert!(
             !effects
                 .iter()
-                .any(|e| matches!(e, Effect::Backend(Command::MarkRead(_)))),
+                .any(|e| matches!(e, Effect::Backend(Command::MarkRead { .. }))),
             "no read receipts"
         );
         let after = state

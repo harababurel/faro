@@ -255,7 +255,10 @@ fn messages_update_the_list_and_the_open_conversation() {
         vec![
             Effect::Persist(Box::new(BackendEvent::Message(in_climbing.clone()))),
             Effect::MarkRead(climbing()),
-            Effect::Backend(Command::MarkRead(vec![in_climbing.reference()])),
+            Effect::Backend(Command::MarkRead {
+                messages: vec![in_climbing.reference()],
+                receipts: true,
+            }),
         ]
     );
     assert_eq!(state.summary(climbing()).unwrap().unread, 0);
@@ -3390,7 +3393,7 @@ fn cold_open_restores_conversation_draft_anchor_palette_and_since_you_left_strip
     assert!(
         !effects
             .iter()
-            .any(|e| matches!(e, Effect::Backend(Command::MarkRead(_)))),
+            .any(|e| matches!(e, Effect::Backend(Command::MarkRead { .. }))),
         "unread messages below the restored anchor wait until the user scrolls down"
     );
     let open = state.open.as_ref().unwrap();

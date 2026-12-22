@@ -357,7 +357,7 @@ async fn command_task(
             | Command::React { .. }
             | Command::Edit { .. }
             | Command::DeleteForEveryone { .. }
-            | Command::MarkRead(_)
+            | Command::MarkRead { .. }
             | Command::Typing { .. }
             | Command::SetVerification { .. }
             | Command::SetDisappearingTimer { .. }
@@ -750,7 +750,7 @@ mod tests {
         assert!(
             !effects
                 .iter()
-                .any(|e| matches!(e, Effect::Backend(Command::MarkRead(_)))),
+                .any(|e| matches!(e, Effect::Backend(Command::MarkRead { .. }))),
             "no read receipts while unfocused"
         );
         assert!(
@@ -763,7 +763,7 @@ mod tests {
         assert!(
             effects
                 .iter()
-                .any(|e| matches!(e, Effect::Backend(Command::MarkRead(_)))),
+                .any(|e| matches!(e, Effect::Backend(Command::MarkRead { .. }))),
             "focus sends the read receipts"
         );
         assert!(session.state.env.focused, "the keys are faro's now");
