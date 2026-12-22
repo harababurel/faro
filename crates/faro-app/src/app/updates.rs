@@ -231,6 +231,15 @@ const fn ver(major: u64, minor: u64, patch: u64) -> Version {
 /// palette (`Ctrl+P › Commands › Release notes`).
 pub const BUNDLED_RELEASES: &[BundledRelease] = &[
     BundledRelease {
+        version: ver(0, 2, 2),
+        date: "2026-12-22",
+        entries: &[NoteEntry {
+            summary: "Turn off outgoing read receipts (phone sync stays on)",
+            detail: "receipts",
+            topic: ChangeTopic::Setting(Setting::ReadReceipts),
+        }],
+    },
+    BundledRelease {
         version: ver(0, 2, 1),
         date: "2026-12-11",
         entries: &[
@@ -918,7 +927,7 @@ fn setting_active(state: &State, setting: Setting) -> bool {
         Setting::Allowlist => state.list.allowlist || state.config.conversations.allowlist,
         Setting::RestoreSession => state.config.conversations.restore_session,
         Setting::AutoLock => state.config.security.auto_lock_mins > 0,
-        Setting::Layout => true,
+        Setting::Layout | Setting::ReadReceipts => true,
         Setting::Colors
         | Setting::Skin
         | Setting::Emoji
@@ -927,7 +936,6 @@ fn setting_active(state: &State, setting: Setting) -> bool {
         | Setting::MatchWidths
         | Setting::Density
         | Setting::Timestamps
-        | Setting::ReadReceipts
         | Setting::ReduceMotion
         | Setting::Bell
         | Setting::Title
