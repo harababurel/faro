@@ -303,10 +303,11 @@ async fn the_directory_keeps_only_allowed_people_and_groups() {
 }
 
 /// A backend that kept some events, and notes which conversations it was
-/// asked about.
+/// asked about and what `mark_read` calls reached it.
 struct Kept {
     events: Vec<BackendEvent>,
     asked: std::cell::RefCell<Vec<ConversationId>>,
+    marked_read: std::cell::RefCell<Vec<(Vec<MessageRef>, bool)>>,
 }
 
 #[expect(
@@ -345,7 +346,10 @@ impl Backend for Kept {
     async fn delete_for_everyone(&self, _: ConversationId, _: MessageRef) -> Result<()> {
         Ok(())
     }
-    async fn mark_read(&self, _: &[MessageRef], _: bool) -> Result<()> {
+    async fn mark_read(&self, messages: &[MessageRef], receipts: bool) -> Result<()> {
+        self.marked_read
+            .borrow_mut()
+            .push((messages.to_vec(), receipts));
         Ok(())
     }
     async fn send_typing(&self, _: ConversationId, _: TypingState) -> Result<()> {
@@ -369,6 +373,7 @@ async fn stored_events_are_asked_and_filtered_like_live_ones() {
             message(ConversationId::Group(group(8)), person(FRIEND)),
         ],
         asked: std::cell::RefCell::default(),
+        marked_read: std::cell::RefCell::default(),
     };
     let (_, events) = mpsc::channel(1);
     let (guarded, _events) = guard(kept, events, list());
@@ -390,5 +395,36 @@ async fn stored_events_are_asked_and_filtered_like_live_ones() {
         *guarded.inner.asked.borrow(),
         vec![direct(ALLOWED), allowed_group],
         "only allowed conversations are asked about"
+    );
+}
+
+#[tokio::test]
+async fn mark_read_filters_strangers_and_forwards_receipts_flag() {
+    let kept = Kept {
+        events: vec![],
+        asked: std::cell::RefCell::default(),
+        marked_read: std::cell::RefCell::default(),
+    };
+    let (_, events) = mpsc::channel(1);
+    let (guarded, _events) = guard(kept, events, list());
+    let allowed = MessageRef {
+        sender: person(ALLOWED),
+        sent_at: Timestamp::from_millis(10),
+    };
+    let stranger = MessageRef {
+        sender: person(STRANGER),
+        sent_at: Timestamp::from_millis(20),
+    };
+
+    // Only strangers: inner backend is not called at all.
+    assert_eq!(guarded.mark_read(&[stranger], false).await, Ok(()));
+    assert_eq!(*guarded.inner.marked_read.borrow(), vec![]);
+
+    // Mixed batch: stranger is dropped and `receipts = false` arrives unchanged.
+    assert_eq!(guarded.mark_read(&[allowed, stranger], false).await, Ok(()));
+    assert_eq!(guarded.mark_read(&[allowed], true).await, Ok(()));
+    assert_eq!(
+        *guarded.inner.marked_read.borrow(),
+        vec![(vec![allowed], false), (vec![allowed], true)]
     );
 }

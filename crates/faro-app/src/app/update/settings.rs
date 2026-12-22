@@ -318,6 +318,7 @@ pub fn choose(state: &mut State, choice: SettingChoice) -> Vec<Effect> {
         | SettingChoice::ReduceMotion(on)
         | SettingChoice::BubblePadding(on)
         | SettingChoice::MatchWidths(on)
+        | SettingChoice::ReadReceipts(on)
         | SettingChoice::RestoreSession(on)
         | SettingChoice::UpdateCheck(on) => choose_toggle(state, choice, on),
         SettingChoice::SidebarWidth(width) => super::resize::set_width(state, width),
@@ -432,6 +433,7 @@ fn choose_media_and_notifications(state: &mut State, choice: SettingChoice) -> V
         | SettingChoice::ReduceMotion(_)
         | SettingChoice::BubblePadding(_)
         | SettingChoice::MatchWidths(_)
+        | SettingChoice::ReadReceipts(_)
         | SettingChoice::UpdateCheck(_)
         | SettingChoice::TranscribeAuto(_)
         | SettingChoice::TranscribeMaxSecs(_)
@@ -532,6 +534,7 @@ fn choose_transcription(state: &mut State, choice: SettingChoice) -> Vec<Effect>
         | SettingChoice::ReduceMotion(_)
         | SettingChoice::BubblePadding(_)
         | SettingChoice::MatchWidths(_)
+        | SettingChoice::ReadReceipts(_)
         | SettingChoice::AutoLock(_)
         | SettingChoice::UpdateCheck(_) => vec![],
     }
@@ -572,18 +575,7 @@ pub fn set_text(state: &mut State, setting: Setting, text: &str) -> Vec<Effect> 
         return vec![];
     }
     if setting == Setting::SidebarWidth {
-        return match text.parse::<u16>() {
-            Ok(width) if (SIDEBAR_WIDTH_MIN..=SIDEBAR_WIDTH_MAX).contains(&width) => {
-                super::resize::set_width(state, width)
-            }
-            Ok(_) | Err(_) => {
-                state.notice = Some(Notice::warning(format!(
-                    "The sidebar width is a number from {SIDEBAR_WIDTH_MIN} to \
-                     {SIDEBAR_WIDTH_MAX}; nothing changed"
-                )));
-                vec![]
-            }
-        };
+        return set_sidebar_width_text(state, text);
     }
     let voice = &mut state.config.voice;
     match setting {
@@ -641,6 +633,7 @@ pub fn set_text(state: &mut State, setting: Setting, text: &str) -> Vec<Effect> 
         | Setting::MatchWidths
         | Setting::Density
         | Setting::Timestamps
+        | Setting::ReadReceipts
         | Setting::ReduceMotion
         | Setting::Bell
         | Setting::Title
@@ -670,6 +663,21 @@ pub fn set_text(state: &mut State, setting: Setting, text: &str) -> Vec<Effect> 
 pub fn check_transcriber(state: &State) -> Option<Effect> {
     (state.config.voice.transcribe == TranscribeMode::Local)
         .then(|| Effect::CheckCommand(state.config.voice.program().to_owned()))
+}
+
+fn set_sidebar_width_text(state: &mut State, text: &str) -> Vec<Effect> {
+    match text.parse::<u16>() {
+        Ok(width) if (SIDEBAR_WIDTH_MIN..=SIDEBAR_WIDTH_MAX).contains(&width) => {
+            super::resize::set_width(state, width)
+        }
+        Ok(_) | Err(_) => {
+            state.notice = Some(Notice::warning(format!(
+                "The sidebar width is a number from {SIDEBAR_WIDTH_MIN} to \
+                 {SIDEBAR_WIDTH_MAX}; nothing changed"
+            )));
+            vec![]
+        }
+    }
 }
 
 /// The answer to `check_transcriber`: kept, and the palette redrawn if
@@ -746,6 +754,7 @@ fn choose_toggle(state: &mut State, choice: SettingChoice, on: bool) -> Vec<Effe
             };
             save_with_notice(state, key::MATCH_WIDTHS, msg)
         }
+        SettingChoice::ReadReceipts(_) => choose_read_receipts(state, on),
         SettingChoice::RestoreSession(_) => choose_restore_session(state, on),
         SettingChoice::UpdateCheck(_) => choose_update_check(state, on),
         SettingChoice::Colors(_)
@@ -775,6 +784,17 @@ fn choose_toggle(state: &mut State, choice: SettingChoice, on: bool) -> Vec<Effe
         | SettingChoice::TranscribeRemoteModel(_)
         | SettingChoice::AutoLock(_) => vec![],
     }
+}
+
+/// Outgoing read receipts on or off (D180): saved immediately.
+fn choose_read_receipts(state: &mut State, on: bool) -> Vec<Effect> {
+    state.config.messages.read_receipts = on;
+    let msg = if on {
+        "Read receipts on: senders see when you've read their messages"
+    } else {
+        "Read receipts off: your other devices still mark messages read"
+    };
+    save_with_notice(state, key::READ_RECEIPTS, msg)
 }
 
 /// Session restore on or off: saved, and immediately persists the current session when enabled.

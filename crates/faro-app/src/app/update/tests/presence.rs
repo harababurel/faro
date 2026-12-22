@@ -210,6 +210,45 @@ fn with_read_receipts_off_reads_reach_only_our_devices() {
 }
 
 #[test]
+fn reloading_read_receipts_applies_to_waiting_and_future_reads() {
+    let mut state = loaded_state();
+    focus(&mut state, false);
+    let held = text(climbing(), BOB, fixtures::NOW_MS + 1, "while unfocused");
+    update(
+        &mut state,
+        AppEvent::Backend(BackendEvent::Message(held.clone())),
+    );
+    // Turning receipts off via live reload before focus returns suppresses
+    // receipts for messages still waiting in `unreceipted`.
+    update(
+        &mut state,
+        AppEvent::ConfigRead(Ok("[messages]\nread_receipts = false\n".to_owned())),
+    );
+    let effects = focus(&mut state, true);
+    assert!(effects.contains(&Effect::Backend(Command::MarkRead {
+        messages: vec![held.reference()],
+        receipts: false,
+    })));
+
+    // Turning receipts back on does not retroactively receipt already-seen
+    // messages; only new incoming ones get `receipts: true`.
+    let reload = update(
+        &mut state,
+        AppEvent::ConfigRead(Ok("[messages]\nread_receipts = true\n".to_owned())),
+    );
+    assert_eq!(receipts(&reload), vec![]);
+    let next = text(climbing(), BOB, fixtures::NOW_MS + 2, "after re-enabling");
+    let effects = update(
+        &mut state,
+        AppEvent::Backend(BackendEvent::Message(next.clone())),
+    );
+    assert!(effects.contains(&Effect::Backend(Command::MarkRead {
+        messages: vec![next.reference()],
+        receipts: true,
+    })));
+}
+
+#[test]
 fn a_resize_does_not_reclaim_focus_or_send_receipts() {
     let mut state = loaded_state();
     state.open.as_mut().unwrap().unread_marker = None;

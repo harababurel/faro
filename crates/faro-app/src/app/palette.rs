@@ -203,6 +203,8 @@ pub enum Setting {
     MatchWidths,
     Density,
     Timestamps,
+    /// `[messages] read_receipts` (D180).
+    ReadReceipts,
     ReduceMotion,
     Bell,
     Title,
@@ -399,7 +401,7 @@ impl SettingsGroup {
                 Setting::SidebarWidth,
                 Setting::ReduceMotion,
             ],
-            Self::Messages => &[Setting::Layout, Setting::Timestamps],
+            Self::Messages => &[Setting::Layout, Setting::Timestamps, Setting::ReadReceipts],
             Self::Bubbles => &[
                 Setting::BubbleStyle,
                 Setting::BubblePadding,
@@ -455,6 +457,7 @@ impl Setting {
             Self::MatchWidths => "Match bubble widths",
             Self::Density => "Message density",
             Self::Timestamps => "Timestamps",
+            Self::ReadReceipts => "Read receipts",
             Self::ReduceMotion => "Reduce motion",
             Self::Bell => "Bell",
             Self::Title => "Unread count in the window title",
@@ -496,6 +499,7 @@ impl Setting {
             Self::MatchWidths => key::MATCH_WIDTHS,
             Self::Density => key::DENSITY,
             Self::Timestamps => key::TIMESTAMPS,
+            Self::ReadReceipts => key::READ_RECEIPTS,
             Self::ReduceMotion => key::REDUCE_MOTION,
             Self::Bell => key::BELL,
             Self::Title => key::TITLE,
@@ -579,6 +583,7 @@ impl Setting {
             | Self::Emoji
             | Self::Layout
             | Self::Timestamps
+            | Self::ReadReceipts
             | Self::ReduceMotion
             | Self::Bell
             | Self::Title
@@ -616,6 +621,7 @@ impl Setting {
             | Self::MatchWidths
             | Self::Density
             | Self::Timestamps
+            | Self::ReadReceipts
             | Self::ReduceMotion
             | Self::Bell
             | Self::Title
@@ -644,6 +650,7 @@ impl Setting {
         match self {
             Self::BubblePadding
             | Self::MatchWidths
+            | Self::ReadReceipts
             | Self::ReduceMotion
             | Self::Bell
             | Self::Title
@@ -697,6 +704,7 @@ impl Setting {
             Self::Emoji
             | Self::BubblePadding
             | Self::MatchWidths
+            | Self::ReadReceipts
             | Self::ReduceMotion
             | Self::Bell
             | Self::Title
@@ -776,6 +784,7 @@ pub enum SettingChoice {
     MatchWidths(bool),
     Density(MessageDensity),
     Timestamps(TimestampFormat),
+    ReadReceipts(bool),
     Allowlist(bool),
     RestoreSession(bool),
     Previews(bool),
@@ -2169,6 +2178,7 @@ fn transcription_note(state: &State, level: Level) -> Option<String> {
             | Setting::MatchWidths
             | Setting::Density
             | Setting::Timestamps
+            | Setting::ReadReceipts
             | Setting::ReduceMotion
             | Setting::Bell
             | Setting::Title
@@ -2288,6 +2298,7 @@ fn value_detail(state: &State, choice: SettingChoice) -> &'static str {
         | SettingChoice::MatchWidths(_)
         | SettingChoice::Density(_)
         | SettingChoice::Timestamps(_)
+        | SettingChoice::ReadReceipts(_)
         | SettingChoice::Allowlist(_)
         | SettingChoice::RestoreSession(_)
         | SettingChoice::Avatars(_)
@@ -2420,6 +2431,7 @@ fn values(state: &State, setting: Setting) -> Vec<(SettingChoice, String, bool)>
         | Setting::ReduceMotion
         | Setting::BubblePadding
         | Setting::MatchWidths
+        | Setting::ReadReceipts
         | Setting::Bell
         | Setting::Title
         | Setting::RestoreSession
@@ -2472,6 +2484,7 @@ fn switch_values(state: &State, setting: Setting) -> Vec<(SettingChoice, String,
         Setting::ReduceMotion => (SettingChoice::ReduceMotion, config.reduce_motion),
         Setting::BubblePadding => (SettingChoice::BubblePadding, config.messages.bubble_padding),
         Setting::MatchWidths => (SettingChoice::MatchWidths, config.messages.match_widths),
+        Setting::ReadReceipts => (SettingChoice::ReadReceipts, config.messages.read_receipts),
         Setting::Bell => (SettingChoice::Bell, config.notifications.bell),
         Setting::RestoreSession => (
             SettingChoice::RestoreSession,
@@ -2584,6 +2597,7 @@ fn transcription_values(state: &State, setting: Setting) -> Vec<(SettingChoice, 
         | Setting::MatchWidths
         | Setting::Density
         | Setting::Timestamps
+        | Setting::ReadReceipts
         | Setting::ReduceMotion
         | Setting::Bell
         | Setting::Title

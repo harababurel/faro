@@ -1193,22 +1193,11 @@ impl Backend for PresageBackend {
 
     /// One read receipt per sender, for all their messages at once (unless
     /// `receipts` is off), and a read sync to our own devices so the phone
-    /// clears them too (D71). Each is tried even if another failed; the
+    /// clears them too (D71, D180). Each is tried even if another failed; the
     /// first error is returned.
     async fn mark_read(&self, messages: &[MessageRef], receipts: bool) -> Result<()> {
-        let mut by_sender: HashMap<ServiceId, Vec<u64>> = HashMap::new();
-        for message in messages {
-            by_sender
-                .entry(message.sender)
-                .or_default()
-                .push(message.sent_at.as_millis());
-        }
         let mut outcome = Ok(());
-        for (sender, sent_at) in by_sender {
-            if sender == self.me || !receipts {
-                continue;
-            }
-            let receipt = convert::read_receipt(sent_at);
+        for (sender, receipt) in convert::read_receipts(messages, self.me, receipts) {
             let sent = self
                 .deliver(ConversationId::Direct(sender), receipt, now_millis())
                 .await;

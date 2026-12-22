@@ -18,10 +18,10 @@ expression: "snapshot(&draw(&with_palette(\":\"), 100, 30))"
 │           │ Messages                                                                 │           │
 │           │   Message layout ›                                                 * IRC │           │
 │           │   Timestamps ›                                                * absolute │           │
-│           │ Bubbles                                                                  │           │
-│           │   Bubble style                                       bubbles layout only │────────── │
-│           │   Bubble padding                                     bubbles layout only │ast week   │
-│           │   Match bubble widths                                bubbles layout only │bring your │
+│           │   Read receipts                                                       on │           │
+│           │ Bubbles                                                                  │────────── │
+│           │   Bubble style                                       bubbles layout only │ast week   │
+│           │   Bubble padding                                     bubbles layout only │bring your │
 │           ╰──────────────────────────────────────────────────────────────────────────╯for your   │
 │                            ││                  fingers.                                          │
 │                            ││ 17:54        You On my way ✓                                       │

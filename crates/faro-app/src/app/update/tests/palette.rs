@@ -260,7 +260,7 @@ fn prefixes_jump_into_a_category() {
 }
 
 /// `Settings ›` with nothing typed: every setting under its section.
-const SETTINGS_LIST: [&str; 45] = [
+const SETTINGS_LIST: [&str; 46] = [
     "Appearance",
     "Colours",
     "Skin",
@@ -270,6 +270,7 @@ const SETTINGS_LIST: [&str; 45] = [
     "Messages",
     "Message layout",
     "Timestamps",
+    "Read receipts",
     "Bubbles",
     "Bubble style",
     "Bubble padding",
@@ -394,14 +395,14 @@ fn headers_are_skipped() {
     press(&mut state, KeyCode::Down);
     press(&mut state, KeyCode::Down);
     assert_eq!(selected_title(&state), "Colours", "wraps past Appearance");
-    for _ in 0..7 {
+    for _ in 0..8 {
         press(&mut state, KeyCode::Down);
     }
     assert_eq!(selected_title(&state), "Bell", "skips Notifications");
     press(&mut state, KeyCode::Up);
     assert_eq!(
         selected_title(&state),
-        "Timestamps",
+        "Read receipts",
         "skips Notifications and the bubble settings (IRC layout)"
     );
     // A page that lands on a header takes the setting below it.
@@ -1200,7 +1201,7 @@ fn left_and_right_cycle_setting_values_in_place_at_settings_level() {
     );
 
     // Move down to Bell (a switch) and cycle with Right and Left.
-    for _ in 0..7 {
+    for _ in 0..8 {
         press(&mut state, KeyCode::Down);
     }
     assert_eq!(selected_title(&state), "Bell");
@@ -2241,4 +2242,44 @@ auto_lock_mins = 5
         Some("Copied doctor report to clipboard")
     );
     assert_eq!(level(&state), Level::Doctor);
+}
+
+#[test]
+fn read_receipts_toggles_in_palette_and_counts_in_doctor() {
+    let mut state = loaded_state();
+    assert!(state.config.messages.read_receipts);
+    palette_open(&mut state, ":read receipts");
+    assert_eq!(
+        selected(&state),
+        Some(ItemKind::Switch(Setting::ReadReceipts))
+    );
+
+    let effects = enter(&mut state);
+    assert!(!state.config.messages.read_receipts);
+    assert_eq!(
+        effects,
+        vec![Effect::SaveSetting(faro_core::config::SettingEdit {
+            path: faro_core::config::key::READ_RECEIPTS,
+            value: faro_core::config::ConfigValue::Bool(false),
+        })]
+    );
+    let item = state.palette.as_ref().unwrap().selected_item().unwrap();
+    assert!(item.changed);
+    assert_eq!(item.detail, "off");
+
+    let mut clean = State::new(ME, fixtures::contacts(), fixtures::groups());
+    clean.config.messages.read_receipts = false;
+    let report = crate::app::doctor::report(&clean);
+    assert!(report.contains("(1 modified)"), "{report}");
+
+    // Ctrl+R resets back to the default (`true`).
+    let effects = update(&mut state, ctrl('r'));
+    assert!(state.config.messages.read_receipts);
+    assert_eq!(
+        effects,
+        vec![Effect::SaveSetting(faro_core::config::SettingEdit {
+            path: faro_core::config::key::READ_RECEIPTS,
+            value: faro_core::config::ConfigValue::Bool(true),
+        })]
+    );
 }

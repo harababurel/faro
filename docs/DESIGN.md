@@ -179,7 +179,7 @@ pub trait Backend {                       // no Send bound: futures may be !Send
     async fn react(&self, conversation: ConversationId, target: MessageRef, change: ReactionChange) -> Result<()>; // Set(emoji) | Remove(emoji), D73
     async fn edit(&self, conversation: ConversationId, target: MessageRef, edit: OutgoingEdit) -> Result<()>;
     async fn delete_for_everyone(&self, conversation: ConversationId, target: MessageRef) -> Result<()>;
-    async fn mark_read(&self, messages: &[MessageRef]) -> Result<()>;
+    async fn mark_read(&self, messages: &[MessageRef], receipts: bool) -> Result<()>;
     async fn send_typing(&self, to: ConversationId, state: TypingState) -> Result<()>;
     async fn fetch_attachment(&self, attachment: &AttachmentRef) -> Result<Vec<u8>>; // bytes; faro writes the file (D75)
     async fn fetch_picture(&self, conversation: ConversationId) -> Result<Option<Vec<u8>>>; // profile or group picture, None = has none (D161)
@@ -194,7 +194,7 @@ pub trait Backend {                       // no Send bound: futures may be !Send
 - **Events** (`BackendEvent`: connection state, messages incl. sync, delivery updates, reactions, edits, deletes, typing, contact/group updates, unsolicited errors) come over a bounded `tokio::sync::mpsc` channel. Each backend's constructor returns `(backend, BackendEvents)`; the trait has no `events()` method.
 - **As built (D62): the allowlist guard.** `faro-core::guard::Guarded<B>` wraps any backend when `--allowlist FILE` is given. Sends, reactions, edits, deletions and typing to conversations off the list fail with `BackendError::NotAllowed`. Receipts go only to allowed senders. Incoming events, contacts and groups off the list are dropped before the app sees them. A missing or bad file stops faro. The presage backend requires it while testing with a real account.
 - **As built (D63): the presage backend.** `crates/faro-presage`: `convert.rs` maps presage's contents to `BackendEvent`s and builds outgoing messages; `backend.rs` implements `Backend` and the reconnecting receive loop (local tasks); `link.rs` links a device (`capabilities=backup5`); `transfer.rs` fetches, decrypts and imports the link-time message history archive into `presage.db` and `faro.db` (D164). Linking is the `faro link` subcommand (QR code on stdout); `faro ids` prints the IDs an allowlist needs; `faro refresh-pictures` forgets saved profile and group pictures so the next start fetches them again (D161). Outside `faro demo`, faro runs the linked account, behind `--allowlist` while testing or with `--no-allowlist` (D67).
-- **As built (D70): reads on other devices.** A read sync from the phone becomes `BackendEvent::ReadElsewhere`; the store lowers each conversation's unread count to the incoming messages after the newest one read and reports by how much, which the reducer subtracts. The other way round (D71), `mark_read` sends a read sync to our own devices with the receipts, so the phone clears what was read in faro.
+- **As built (D70): reads on other devices.** A read sync from the phone becomes `BackendEvent::ReadElsewhere`; the store lowers each conversation's unread count to the incoming messages after the newest one read and reports by how much, which the reducer subtracts. The other way round (D71, D180), `mark_read` sends a read sync to our own devices so the phone clears what was read in faro, and per-sender read receipts unless `[messages] read_receipts` is `false`.
 - **As built (D64): catching up.** `Backend::stored_events` returns what the backend kept (presage saves every message); `app::load_directory` applies it to the store before the first draw, through the guard. Group member lists supply profile keys, so profile names show without a contact sync.
 - **Linking** is not in the trait: it happens before a backend exists and is backend-specific. Designed in M7.
 - **Capabilities** are optional features only (`Edit`, `DeleteForEveryone`, `Attachments`). Text, replies, receipts, typing and reactions are required of every backend.
@@ -456,6 +456,7 @@ Sketch:
 # match_widths = true       # compact runs: line up bubbles within 3 cells of each other
 # density = "compact"       # "comfortable" | "compact"
 # timestamps = "relative"   # "relative" | "absolute" | "off"
+# read_receipts = true      # send read receipts to senders; off still syncs reads to your other devices (D180)
 
 [notifications]
 # bell = true

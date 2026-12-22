@@ -97,7 +97,12 @@ async fn execute_quiet<B: Backend>(backend: &B, command: Command) {
     match command {
         Command::MarkRead { messages, receipts } => {
             if let Err(error) = backend.mark_read(&messages, receipts).await {
-                tracing::warn!(%error, count = messages.len(), "sending read receipts failed");
+                let what = if receipts {
+                    "sending read receipts failed"
+                } else {
+                    "sending read sync failed"
+                };
+                tracing::warn!(%error, count = messages.len(), "{what}");
             }
         }
         Command::Typing {

@@ -1,6 +1,8 @@
 //! presage's contents ↔ faro's types. Pure functions, so the mapping is
 //! tested with hand-built contents and no network.
 
+use std::collections::HashMap;
+
 use faro_core::backend::{
     BackendEvent, MessageRequestAction, OutgoingAttachment, OutgoingEdit, OutgoingMessage,
     ReactionChange,
@@ -1005,6 +1007,40 @@ pub fn read_receipt(sent_at: Vec<u64>) -> ReceiptMessage {
         r#type: Some(receipt_message::Type::Read.into()),
         timestamp: sent_at,
     }
+}
+
+/// Per-sender read receipts to send for `messages` (empty when `receipts` is
+/// off, D180). Our own messages never get a receipt; senders keep their
+/// first-seen order.
+pub fn read_receipts(
+    messages: &[MessageRef],
+    me: ServiceId,
+    receipts: bool,
+) -> Vec<(ServiceId, ReceiptMessage)> {
+    if !receipts {
+        return Vec::new();
+    }
+    let mut by_sender: Vec<(ServiceId, Vec<u64>)> = Vec::new();
+    let mut index: HashMap<ServiceId, usize> = HashMap::new();
+    for message in messages {
+        if message.sender == me {
+            continue;
+        }
+        let at = message.sent_at.as_millis();
+        if let Some(entry) = index
+            .get(&message.sender)
+            .and_then(|&slot| by_sender.get_mut(slot))
+        {
+            entry.1.push(at);
+        } else {
+            index.insert(message.sender, by_sender.len());
+            by_sender.push((message.sender, vec![at]));
+        }
+    }
+    by_sender
+        .into_iter()
+        .map(|(sender, sent_at)| (sender, read_receipt(sent_at)))
+        .collect()
 }
 
 /// Tell this account's other devices (the phone) which messages were read

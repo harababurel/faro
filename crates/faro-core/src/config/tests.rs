@@ -63,6 +63,7 @@ fn key_constants_name_settings() {
         key::BUBBLE_STYLE,
         key::DENSITY,
         key::TIMESTAMPS,
+        key::READ_RECEIPTS,
         key::AUTO_DOWNLOAD,
         key::INLINE_IMAGES,
         key::VOICE_PLAYER,

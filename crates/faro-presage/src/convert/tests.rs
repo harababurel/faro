@@ -651,6 +651,58 @@ fn reads_here_are_synced_to_our_other_devices() {
 }
 
 #[test]
+fn read_receipts_skip_senders_when_off_while_read_sync_stays() {
+    let read = |sender, at| MessageRef {
+        sender,
+        sent_at: Timestamp::from_millis(at),
+    };
+    let bob = ServiceId::Aci(Uuid::from_u128(4));
+    let pni = ServiceId::Pni(Uuid::from_u128(3));
+    let batch = [
+        read(ALICE, 10),
+        read(bob, 20),
+        read(ALICE, 30),
+        read(ME, 40),
+        read(pni, 50),
+    ];
+
+    // On: one batched read receipt per non-self sender, in first-seen order.
+    assert_eq!(
+        read_receipts(&batch, ME, true),
+        vec![
+            (ALICE, read_receipt(vec![10, 30])),
+            (bob, read_receipt(vec![20])),
+            (pni, read_receipt(vec![50])),
+        ]
+    );
+
+    // Off: zero receipts to peers, while own-device read sync still covers
+    // every eligible non-self ACI message.
+    assert_eq!(read_receipts(&batch, ME, false), vec![]);
+    let sync = read_sync(&batch, ME);
+    assert_eq!(
+        sync.read,
+        vec![
+            sync_message::Read {
+                sender_aci: Some(ALICE.to_string()),
+                timestamp: Some(10),
+                ..sync_message::Read::default()
+            },
+            sync_message::Read {
+                sender_aci: Some(bob.to_string()),
+                timestamp: Some(20),
+                ..sync_message::Read::default()
+            },
+            sync_message::Read {
+                sender_aci: Some(ALICE.to_string()),
+                timestamp: Some(30),
+                ..sync_message::Read::default()
+            },
+        ]
+    );
+}
+
+#[test]
 fn verified_sync_messages_round_trip_and_reject_strangers() {
     let key = vec![0x05; 33];
     let sync = verified_sync_message(ALICE, key.clone(), VerificationState::Verified).unwrap();

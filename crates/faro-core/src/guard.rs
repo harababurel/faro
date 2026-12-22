@@ -402,10 +402,12 @@ impl<B: Backend> Backend for Guarded<B> {
             .filter(|m| self.shared.knows(m.sender))
             .collect();
         if allowed.len() < messages.len() {
-            tracing::warn!(
-                blocked = messages.len() - allowed.len(),
+            let what = if receipts {
                 "allowlist: blocked read receipts to people not listed"
-            );
+            } else {
+                "allowlist: blocked read syncs for people not listed"
+            };
+            tracing::warn!(blocked = messages.len() - allowed.len(), "{what}");
         }
         if allowed.is_empty() {
             return Ok(());

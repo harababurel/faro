@@ -885,3 +885,10 @@ Notes (version, OS, terminal, what went wrong):
 - [ ] **Chat palettes, dividers, light themes & `reduce_motion`:** open a chat under each skin (`festive`, `spooky`, `storm`, `sakura`) on both a dark (`faro-dark`) and light (`faro-light`) theme, and toggle *Reduce motion*: bubbles, date/unread dividers, sidebar section headers, and input borders match the skin with zero alignment shifts (including in Blink/tmux/mosh), and `reduce_motion` freezes the full-pane sky and lighthouse cleanly.
 
 Notes (version, OS, terminal, what went wrong):
+
+## Turning off read receipts (D180)
+
+- [ ] **In-app toggle & persistence (`Ctrl+P` › Settings › Messages › Read receipts):** toggle *Read receipts* off in `Ctrl+P` › Settings › Messages: `config.toml` records `read_receipts = false`, the row shows `* off`, `Ctrl+P` › *Doctor* counts it as modified, and `Ctrl+R` resets it to `on`.
+- [ ] **Real Signal account (`read_receipts = false`):** with `read_receipts = false`, receive a message from another account and open the conversation in faro: the unread badge clears in faro and on your phone (read sync), while the sender sees delivered-only (no read receipt).
+
+Notes (version, OS, terminal, what went wrong):

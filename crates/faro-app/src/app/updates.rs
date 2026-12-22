@@ -876,6 +876,7 @@ fn setting_group_changed(state: &State, setting: Setting) -> bool {
         | Setting::MatchWidths
         | Setting::Density
         | Setting::Timestamps
+        | Setting::ReadReceipts
         | Setting::ReduceMotion
         | Setting::Bell
         | Setting::Title
@@ -926,6 +927,7 @@ fn setting_active(state: &State, setting: Setting) -> bool {
         | Setting::MatchWidths
         | Setting::Density
         | Setting::Timestamps
+        | Setting::ReadReceipts
         | Setting::ReduceMotion
         | Setting::Bell
         | Setting::Title
