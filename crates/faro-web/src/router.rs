@@ -64,20 +64,20 @@ impl Router {
                 Effect::Backend(command) => self.commands.send(command).is_ok(),
                 Effect::CheckTerminal => self.answer(AppEvent::TerminalChecked(BROWSER)),
                 // Settings last for the visit (D-c): the state already has them.
-                // The demo never checks for updates (D148).
+                // The demo never checks for updates (D148), and its player plays
+                // a note once, from the start (D183).
                 Effect::SaveSetting(_)
                 | Effect::DesktopNotify { .. }
                 | Effect::CheckForUpdate
                 | Effect::CancelClipboardPaste
-                | Effect::DiscardStagedImage(_) => true,
+                | Effect::DiscardStagedImage(_)
+                | Effect::ControlAudio(_) => true,
                 // No pictures folder: each visit fetches them into memory (D162).
                 Effect::ListPictures => self.answer(AppEvent::PicturesListed(Vec::new())),
                 Effect::StopAudio => {
                     self.page.stop();
                     true
                 }
-                // The demo's player plays a note once, from the start (D183).
-                Effect::ControlAudio(_) => true,
                 // An attachment's path means nothing outside the demo.
                 Effect::Copy(text) if self.blobs.holds(&text) => {
                     self.answer(AppEvent::Unavailable(NOT_HERE.to_owned()))
