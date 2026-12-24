@@ -231,6 +231,15 @@ const fn ver(major: u64, minor: u64, patch: u64) -> Version {
 /// palette (`Ctrl+P › Commands › Release notes`).
 pub const BUNDLED_RELEASES: &[BundledRelease] = &[
     BundledRelease {
+        version: ver(0, 2, 3),
+        date: "2026-12-24",
+        entries: &[NoteEntry {
+            summary: "Fix read sync, replies, reactions & mentions on iOS",
+            detail: "sync",
+            topic: ChangeTopic::General,
+        }],
+    },
+    BundledRelease {
         version: ver(0, 2, 2),
         date: "2026-12-22",
         entries: &[NoteEntry {
