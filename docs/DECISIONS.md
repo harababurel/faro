@@ -1823,7 +1823,7 @@ A developer friend of the owner tried getfaro.dev; the owner agreed with all of 
   - `body_ranges_in` (`BodyRange`): emit `AssociatedValue::MentionAciBinary` instead of `MentionAci` (the field is a protobuf `oneof`, and official Signal iOS, Android and Desktop clients all emit and parse `MentionAciBinary`).
 - Keeping the legacy string fields on non-`oneof` messages matches the newer sync builders (`verified_sync_message`, `message_request_response_sync`, `blocked_sync_message`) and preserves compatibility with older clients while matching current official Signal clients.
 
-### D183. Voice note controls: pause, seek and speed (owner's request, 2026-12-24)
+### D183. Voice note controls: pause, seek and speed (contributor's request, 2026-12-24)
 
 - **Problem:** faro could only play a voice note from the start and stop it. Signal's own apps let you pause, jump around in a note and change the speed (0.75–2×), which people use all the time for long voice notes.
 - **Decision:** the external player now takes commands. mpv is driven over its JSON IPC socket (`--input-ipc-server` in a private `0700` directory, `observe_property` for `time-pos`, `duration`, `pause` and `speed`, `set_property` and `seek … absolute+exact` for commands). It is tried first in `[voice] player = "auto"`; `ffplay`, `paplay`, `pw-play`, `aplay`, `afplay` and custom commands still play and stop but can't be controlled, say so in a notice, and show no speed. A configured `mpv …` command keeps its own extra arguments.
