@@ -81,6 +81,7 @@ pub async fn execute<B: Backend>(backend: &B, command: Command) -> Option<AppEve
         | Command::Transcribe { .. }
         | Command::FetchPicture(_)
         | Command::MarkRead { .. }
+        | Command::MarkDelivered { .. }
         | Command::Typing { .. }
         | Command::SetVerification { .. }
         | Command::SetDisappearingTimer { .. }
@@ -103,6 +104,11 @@ async fn execute_quiet<B: Backend>(backend: &B, command: Command) {
                     "sending read sync failed"
                 };
                 tracing::warn!(%error, count = messages.len(), "{what}");
+            }
+        }
+        Command::MarkDelivered { messages } => {
+            if let Err(error) = backend.mark_delivered(&messages).await {
+                tracing::warn!(%error, count = messages.len(), "sending delivery receipts failed");
             }
         }
         Command::Typing {

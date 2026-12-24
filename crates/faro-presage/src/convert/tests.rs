@@ -1031,3 +1031,52 @@ fn text_styles_round_trip_between_utf16_and_bytes() {
     };
     assert_eq!(round_tripped, edited_body);
 }
+
+#[test]
+fn delivery_receipts_are_batched_per_sender_and_skip_our_own() {
+    let at = |sender, ms| MessageRef {
+        sender,
+        sent_at: Timestamp::from_millis(ms),
+    };
+    let bob = ServiceId::Aci(Uuid::from_u128(4));
+    let batch = [at(ALICE, 10), at(bob, 20), at(ALICE, 30), at(ME, 40)];
+
+    let receipts = delivery_receipts(&batch, ME);
+    assert_eq!(
+        receipts,
+        vec![
+            (ALICE, delivery_receipt(vec![10, 30])),
+            (bob, delivery_receipt(vec![20])),
+        ]
+    );
+    // They are delivery receipts, not read receipts: the first tick, which
+    // Signal sends whatever the read-receipt setting says (D182).
+    for (_, receipt) in &receipts {
+        assert_eq!(receipt.r#type(), receipt_message::Type::Delivery);
+    }
+    assert_eq!(read_receipt(vec![10]).r#type(), receipt_message::Type::Read);
+    assert_eq!(delivery_receipts(&[at(ME, 1)], ME), vec![]);
+}
+
+#[test]
+fn a_delivery_receipt_from_a_contact_marks_our_message_delivered() {
+    let content = from(
+        ALICE,
+        ContentBody::ReceiptMessage(delivery_receipt(vec![10, 20])),
+    );
+    assert_eq!(
+        events(&content, ME),
+        vec![10, 20]
+            .into_iter()
+            .map(|ms| BackendEvent::DeliveryUpdate {
+                message: MessageRef {
+                    sender: ME,
+                    sent_at: Timestamp::from_millis(ms),
+                },
+                status: DeliveryStatus::Delivered,
+                by: Some(ALICE),
+                updated_at: Some(Timestamp::from_millis(0)),
+            })
+            .collect::<Vec<_>>()
+    );
+}

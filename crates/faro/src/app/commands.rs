@@ -635,6 +635,7 @@ async fn execute<B: Backend>(
         | Command::FetchPicture(_)
         | Command::Transcribe { .. }
         | Command::MarkRead { .. }
+        | Command::MarkDelivered { .. }
         | Command::Typing { .. }
         | Command::SetVerification { .. }
         | Command::SetDisappearingTimer { .. }

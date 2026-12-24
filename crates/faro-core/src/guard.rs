@@ -415,6 +415,25 @@ impl<B: Backend> Backend for Guarded<B> {
         self.inner.mark_read(&allowed, receipts).await
     }
 
+    /// Delivery receipts go to each message's sender: only to people faro knows.
+    async fn mark_delivered(&self, messages: &[MessageRef]) -> Result<()> {
+        let allowed: Vec<MessageRef> = messages
+            .iter()
+            .copied()
+            .filter(|m| self.shared.knows(m.sender))
+            .collect();
+        if allowed.len() < messages.len() {
+            tracing::warn!(
+                blocked = messages.len() - allowed.len(),
+                "allowlist: blocked delivery receipts to people not listed"
+            );
+        }
+        if allowed.is_empty() {
+            return Ok(());
+        }
+        self.inner.mark_delivered(&allowed).await
+    }
+
     async fn send_typing(&self, to: ConversationId, state: TypingState) -> Result<()> {
         self.shared.check(to)?;
         self.inner.send_typing(to, state).await

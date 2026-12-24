@@ -889,7 +889,7 @@ Notes (version, OS, terminal, what went wrong):
 ## Turning off read receipts (D180)
 
 - [ ] **In-app toggle & persistence (`Ctrl+P` › Settings › Messages › Read receipts):** toggle *Read receipts* off in `Ctrl+P` › Settings › Messages: `config.toml` records `read_receipts = false`, the row shows `* off`, `Ctrl+P` › *Doctor* counts it as modified, and `Ctrl+R` resets it to `on`.
-- [ ] **Real Signal account (`read_receipts = false`):** with `read_receipts = false`, receive a message from another account and open the conversation in faro: the unread badge clears in faro and on your phone (read sync), while the sender sees delivered-only (no read receipt).
+- [ ] **Real Signal account (`read_receipts = false`):** with `read_receipts = false`, receive a message from another account and open the conversation in faro: the unread badge clears in faro and on your phone (read sync), while the sender sees two grey ticks (delivered, D182), not read.
 
 Notes (version, OS, terminal, what went wrong):
 
@@ -897,5 +897,19 @@ Notes (version, OS, terminal, what went wrong):
 
 - [ ] **Read sync clears unread on iOS 8.41+:** chat with a contact in faro (receiving and reading incoming messages while the chat is open), then check Signal on iPhone (iOS 8.41+): all read incoming messages are marked read with no leftover unread badge.
 - [ ] **Replies, reactions and `@mentions` on iOS 8.41+:** from faro, send a quoted reply, a reaction (and reaction removal), and a group `@mention`: all three appear properly on Signal iOS 8.41+.
+
+Notes (version, OS, terminal, what went wrong):
+
+## Delivery receipts and read receipts both ways (D182)
+
+Needs the test account and a second Signal account (phone).
+
+- [ ] **Delivered ticks (default, `read_receipts = true`):** from the phone, message the faro account while faro is open but another chat is open (or faro unfocused): on the phone the message shows two ticks (delivered) within a second or two, before you read it in faro. Open the chat in faro: the ticks turn to "read".
+- [ ] **Delivered ticks with `read_receipts = false`:** same, with the setting off: the phone shows two grey ticks (delivered) and never "read", also after you read the chat in faro. Your phone's unread badge for that chat still clears (read sync).
+- [ ] **Messages that arrived while faro was closed:** quit faro, message it from the phone (one tick), start faro: the phone's message gets its delivered ticks as faro catches up.
+- [ ] **Groups:** a message from the phone in a group faro is in also gets its delivered ticks for that sender.
+- [ ] **Both ways:** with `read_receipts = false`, send a message from faro to the phone (which has read receipts on) and read it there: faro keeps showing ✓✓ in the muted colour, not the accent, and Message info (`i`) shows `Delivered`, never `Read`. Turn the setting on and send another: the accent ✓✓ and "Read by" appear when it is read.
+- [ ] **Blocked:** block a contact in faro, message the account from them: no delivery ticks on their phone (they see one tick).
+- [ ] **Message request:** message the account from a number that isn't a contact: the sender sees two ticks (Signal does the same) but no read receipt and no typing indicator until you accept.
 
 Notes (version, OS, terminal, what went wrong):

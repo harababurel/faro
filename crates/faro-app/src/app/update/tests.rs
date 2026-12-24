@@ -23,6 +23,13 @@ fn typed(state: &mut State, text: &str) {
     }
 }
 
+/// The delivery receipt every new incoming message earns (D182).
+fn delivered(message: &Message) -> Effect {
+    Effect::Backend(Command::MarkDelivered {
+        messages: vec![message.reference()],
+    })
+}
+
 fn open_id(state: &State) -> Option<ConversationId> {
     state.open.as_ref().map(|o| o.id)
 }
@@ -108,7 +115,8 @@ fn a_first_message_on_a_fresh_start_opens_nothing() {
     assert_eq!(
         effects,
         vec![
-            Effect::Persist(Box::new(BackendEvent::Message(first))),
+            Effect::Persist(Box::new(BackendEvent::Message(first.clone()))),
+            delivered(&first),
             Effect::Bell,
             Effect::DesktopNotify {
                 title: "faro".to_owned(),
@@ -189,7 +197,8 @@ fn messages_arriving_before_the_list_are_kept() {
     assert_eq!(
         effects,
         vec![
-            Effect::Persist(Box::new(BackendEvent::Message(early))),
+            Effect::Persist(Box::new(BackendEvent::Message(early.clone()))),
+            delivered(&early),
             Effect::ListPictures
         ]
     );
@@ -231,7 +240,8 @@ fn messages_update_the_list_and_the_open_conversation() {
     assert_eq!(
         effects,
         vec![
-            Effect::Persist(Box::new(BackendEvent::Message(to_alice))),
+            Effect::Persist(Box::new(BackendEvent::Message(to_alice.clone()))),
+            delivered(&to_alice),
             Effect::Bell,
             Effect::DesktopNotify {
                 title: "faro".to_owned(),
@@ -254,6 +264,7 @@ fn messages_update_the_list_and_the_open_conversation() {
         effects,
         vec![
             Effect::Persist(Box::new(BackendEvent::Message(in_climbing.clone()))),
+            delivered(&in_climbing),
             Effect::MarkRead(climbing()),
             Effect::Backend(Command::MarkRead {
                 messages: vec![in_climbing.reference()],
