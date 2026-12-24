@@ -892,3 +892,10 @@ Notes (version, OS, terminal, what went wrong):
 - [ ] **Real Signal account (`read_receipts = false`):** with `read_receipts = false`, receive a message from another account and open the conversation in faro: the unread badge clears in faro and on your phone (read sync), while the sender sees delivered-only (no read receipt).
 
 Notes (version, OS, terminal, what went wrong):
+
+## Binary ACI fields on Signal iOS 8.41+ (D181)
+
+- [ ] **Read sync clears unread on iOS 8.41+:** chat with a contact in faro (receiving and reading incoming messages while the chat is open), then check Signal on iPhone (iOS 8.41+): all read incoming messages are marked read with no leftover unread badge.
+- [ ] **Replies, reactions and `@mentions` on iOS 8.41+:** from faro, send a quoted reply, a reaction (and reaction removal), and a group `@mention`: all three appear properly on Signal iOS 8.41+.
+
+Notes (version, OS, terminal, what went wrong):

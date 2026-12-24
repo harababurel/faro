@@ -458,7 +458,21 @@ fn outgoing_text_carries_quote_mentions_and_group() {
     let quote = data.quote.unwrap();
     assert_eq!(quote.id, Some(7));
     assert_eq!(quote.author_aci, Some(ALICE.to_string()));
+    assert_eq!(
+        quote.author_aci_binary,
+        Some(ALICE.uuid().as_bytes().to_vec())
+    );
     assert_eq!(master_key(data.group_v2.as_ref()), Some(KEY));
+    assert_eq!(
+        data.body_ranges,
+        vec![BodyRange {
+            start: Some(3),
+            length: Some(1),
+            associated_value: Some(AssociatedValue::MentionAciBinary(
+                ALICE.uuid().as_bytes().to_vec()
+            )),
+        }]
+    );
     assert_eq!(
         mentions("🧗 \u{FFFC} hello", &data.body_ranges),
         msg.mentions
@@ -481,6 +495,16 @@ fn outgoing_text_carries_quote_mentions_and_group() {
     assert_eq!(edited.target_sent_timestamp, Some(42));
     let edit_data = edited.data_message.unwrap();
     assert_eq!(edit_data.body.as_deref(), Some("hi \u{FFFC}"));
+    assert_eq!(
+        edit_data.body_ranges,
+        vec![BodyRange {
+            start: Some(3),
+            length: Some(1),
+            associated_value: Some(AssociatedValue::MentionAciBinary(
+                ALICE.uuid().as_bytes().to_vec()
+            )),
+        }]
+    );
     assert_eq!(
         mentions("hi \u{FFFC}", &edit_data.body_ranges),
         outgoing_edit.mentions
@@ -582,6 +606,10 @@ fn outgoing_reactions_and_removals_name_the_emoji() {
     assert_eq!(set.remove, Some(false));
     assert_eq!(set.emoji.as_deref(), Some("👍"));
     assert_eq!(set.target_author_aci, Some(ALICE.to_string()));
+    assert_eq!(
+        set.target_author_aci_binary,
+        Some(ALICE.uuid().as_bytes().to_vec())
+    );
 
     let removed = reaction(target, ReactionChange::Remove("👍".into()), 9, None)
         .reaction
@@ -591,6 +619,10 @@ fn outgoing_reactions_and_removals_name_the_emoji() {
         removed.emoji.as_deref(),
         Some("👍"),
         "Signal's apps need it"
+    );
+    assert_eq!(
+        removed.target_author_aci_binary,
+        Some(ALICE.uuid().as_bytes().to_vec())
     );
     assert_eq!(removed.target_sent_timestamp, Some(7));
 }
@@ -638,11 +670,20 @@ fn reads_here_are_synced_to_our_other_devices() {
         sync.read,
         vec![sync_message::Read {
             sender_aci: Some(ALICE.to_string()),
+            sender_aci_binary: Some(ALICE.uuid().as_bytes().to_vec()),
             timestamp: Some(10),
-            ..sync_message::Read::default()
         }]
     );
     assert_eq!(sync.content, None);
+    // What a client that ignores string ACIs (Signal iOS 8.41+, D181) sees.
+    let mut binary_only = sync.clone();
+    for entry in &mut binary_only.read {
+        entry.sender_aci = None;
+    }
+    assert_eq!(
+        only(events(&from(ME, binary_only), ME)),
+        BackendEvent::ReadElsewhere(vec![read(ALICE, 10)])
+    );
     // What the phone would make of it: the same messages, read elsewhere.
     assert_eq!(
         only(events(&from(ME, sync), ME)),
@@ -685,18 +726,18 @@ fn read_receipts_skip_senders_when_off_while_read_sync_stays() {
         vec![
             sync_message::Read {
                 sender_aci: Some(ALICE.to_string()),
+                sender_aci_binary: Some(ALICE.uuid().as_bytes().to_vec()),
                 timestamp: Some(10),
-                ..sync_message::Read::default()
             },
             sync_message::Read {
                 sender_aci: Some(bob.to_string()),
+                sender_aci_binary: Some(bob.uuid().as_bytes().to_vec()),
                 timestamp: Some(20),
-                ..sync_message::Read::default()
             },
             sync_message::Read {
                 sender_aci: Some(ALICE.to_string()),
+                sender_aci_binary: Some(ALICE.uuid().as_bytes().to_vec()),
                 timestamp: Some(30),
-                ..sync_message::Read::default()
             },
         ]
     );

@@ -831,6 +831,14 @@ pub fn group_context(master_key: &MasterKey, revision: u32) -> GroupContextV2 {
     }
 }
 
+/// 16-byte binary UUID for an ACI (`*_aci_binary` protobuf fields); `None` for PNIs.
+fn aci_binary(id: ServiceId) -> Option<Vec<u8>> {
+    match id {
+        ServiceId::Aci(aci) => Some(aci.as_bytes().to_vec()),
+        ServiceId::Pni(_) => None,
+    }
+}
+
 /// Signal's `BodyRange`s for outgoing mentions and text styles, in UTF-16 code units.
 pub fn body_ranges(body: &MessageBody, mentions: &[Mention]) -> Vec<BodyRange> {
     body_ranges_in(body.expose(), body.styles(), mentions)
@@ -845,7 +853,7 @@ fn body_ranges_in(text: &str, styles: &[StyleSpan], mentions: &[Mention]) -> Vec
         Some(BodyRange {
             start: Some(start),
             length: Some(length),
-            associated_value: Some(AssociatedValue::MentionAci(aci.to_string())),
+            associated_value: Some(AssociatedValue::MentionAciBinary(aci.as_bytes().to_vec())),
         })
     });
     mention_ranges.chain(style_ranges(text, styles)).collect()
@@ -893,6 +901,7 @@ pub fn text(
         quote: msg.quote.as_ref().map(|q| data_message::Quote {
             id: Some(q.target.sent_at.as_millis()),
             author_aci: Some(q.target.sender.to_string()),
+            author_aci_binary: aci_binary(q.target.sender),
             text: q.preview.as_ref().map(|p| p.expose().to_owned()),
             body_ranges: q
                 .preview
@@ -954,8 +963,8 @@ pub fn reaction(
             remove: Some(remove),
             emoji: Some(emoji),
             target_author_aci: Some(target.sender.to_string()),
+            target_author_aci_binary: aci_binary(target.sender),
             target_sent_timestamp: Some(target.sent_at.as_millis()),
-            ..data_message::Reaction::default()
         }),
         timestamp: Some(sent_at),
         group_v2: group,
@@ -1044,8 +1053,9 @@ pub fn read_receipts(
 }
 
 /// Tell this account's other devices (the phone) which messages were read
-/// here, so they stop counting them as unread (D71). Only others' messages
-/// by ACI: ours are never unread, and a read sync names senders by ACI.
+/// here, so they stop counting them as unread (D71, D181). Only others'
+/// messages by ACI: ours are never unread, and a read sync names senders by
+/// ACI (including the 16-byte binary field required by Signal iOS 8.41+).
 pub fn read_sync(messages: &[MessageRef], me: ServiceId) -> SyncMessage {
     SyncMessage {
         read: messages
@@ -1054,8 +1064,8 @@ pub fn read_sync(messages: &[MessageRef], me: ServiceId) -> SyncMessage {
             .filter_map(|m| match m.sender {
                 ServiceId::Aci(aci) => Some(sync_message::Read {
                     sender_aci: Some(aci.to_string()),
+                    sender_aci_binary: Some(aci.as_bytes().to_vec()),
                     timestamp: Some(m.sent_at.as_millis()),
-                    ..sync_message::Read::default()
                 }),
                 ServiceId::Pni(_) => None,
             })

@@ -613,7 +613,7 @@ Refines the DESIGN.md §5.1 sketch:
 - **Mock:** an occasional "read on the phone" of a conversation's newest incoming message (`Activity::ReadElsewhere`).
 - **Limits:** a read sync that arrives before the message it points at (possible after a long time offline) is ignored; the message then counts as unread until read here. `viewed` syncs (view-once media, voice notes) aren't mapped. This closes D42's and D63's "read syncs" item.
 
-### D71. faro's reads are synced to the phone — Judgement (2026-10-08)
+### D71. faro's reads are synced to the phone — Judgement (2026-10-08; amended by D181)
 
 - **Why:** D63's "not yet": a chat read in faro stayed unread on the phone.
 - **What:** `PresageBackend::mark_read` sends, after the read receipts, one `SyncMessage` whose `read` entries name each message read (sender ACI as a string, which every Signal client parses, and the message's timestamp), to this account's own ACI, as presage's `request_contacts` does; libsignal-service delivers it to our other devices only. Padded like presage's own sync messages (`SyncMessage::with_padding`, hence the `rand` 0.9 dependency, the version libsignal-service uses). Built by `convert::read_sync` (tested); our own messages and PNI senders are left out.
@@ -1812,3 +1812,13 @@ A developer friend of the owner tried getfaro.dev; the owner agreed with all of 
 - **Behaviour when `false`:** `presence::catch_up` passes `receipts: state.config.messages.read_receipts` in `Command::MarkRead` → `Backend::mark_read(messages, receipts)`. `PresageBackend::mark_read` skips per-sender `ReceiptMessage(Read)` deliveries (`convert::read_receipts` returns empty), while local unread clearing (`Effect::MarkRead`), incoming disappearing-message countdowns (D165), and the own-device `SyncMessage.read` (D71) still run so linked devices clear their unread counts.
 - **Send-only (owner's choice):** turning `read_receipts` off stops sending outgoing receipts while continuing to display incoming read receipts from others (`✓✓`), matching the setting's description rather than Signal's reciprocal hiding.
 - **Follow-ups left separate:** automatically taking Signal's account-level `AccountRecord.read_receipts` from the storage service (D179) as the default, and a separate toggle for typing indicators (D42). This closes D42's read-receipts config item.
+
+### D181. Binary ACI fields on all outgoing Signal protos (owner's report, 2026-12-24)
+
+- **Problem:** after Signal iOS 8.41 (released 2026-12-17, shipping `signalapp/Signal-iOS` commit `c295e57a` *"Remove read support for service ID strings"*), messages read and answered in faro remained unread on the phone. `convert::read_sync` only populated the deprecated string `sender_aci` field (D71), which iOS 8.41 made `reserved` and stopped reading; `OWSReceiptManager` silently skipped every entry without `senderAciBinary`. The same omission affected outgoing quotes (`author_aci`), reactions (`target_author_aci`), and `@mentions` (`BodyRange::MentionAci`).
+- **Decision:** populate the 16-byte binary UUID fields on every outgoing proto in `crates/faro-presage/src/convert.rs`:
+  - `read_sync`: set `sender_aci_binary` alongside `sender_aci`.
+  - `text` (`DataMessage::Quote`): set `author_aci_binary` alongside `author_aci`.
+  - `reaction` (`DataMessage::Reaction`): set `target_author_aci_binary` alongside `target_author_aci`.
+  - `body_ranges_in` (`BodyRange`): emit `AssociatedValue::MentionAciBinary` instead of `MentionAci` (the field is a protobuf `oneof`, and official Signal iOS, Android and Desktop clients all emit and parse `MentionAciBinary`).
+- Keeping the legacy string fields on non-`oneof` messages matches the newer sync builders (`verified_sync_message`, `message_request_response_sync`, `blocked_sync_message`) and preserves compatibility with older clients while matching current official Signal clients.
