@@ -383,12 +383,21 @@ fn staged_bar(
     view: &View<'_>,
 ) {
     let theme = view.theme;
-    let icon = if state.env.emoji.mode == crate::app::state::EmojiMode::Compatible {
-        "[file]"
-    } else {
-        "📎"
+    let compatible = state.env.emoji.mode == crate::app::state::EmojiMode::Compatible;
+    let icon = match (&staged.voice, compatible) {
+        (Some(_), true) => "[voice]",
+        (Some(_), false) => "🎤",
+        (None, true) => "[file]",
+        (None, false) => "📎",
     };
-    let name = sanitize(&staged.name);
+    let name = match &staged.voice {
+        Some(voice) => format!(
+            "voice note {} {}",
+            faro_core::audio::format_duration(voice.duration_secs),
+            faro_core::audio::format_waveform(&voice.waveform)
+        ),
+        None => sanitize(&staged.name).into_owned(),
+    };
     let size = faro_core::domain::format_byte_size(staged.size);
     let dims = match (staged.width, staged.height) {
         (Some(w), Some(h)) if w > 0 && h > 0 => format!(" · {w}×{h}"),
@@ -628,6 +637,15 @@ fn render_input(
         long_draft_bar(frame, &mut inner, state, open, view);
     }
 
+    if let Some(recording) = state
+        .recording
+        .as_ref()
+        .filter(|r| r.conversation == open.id)
+    {
+        recording_line(frame, inner, recording, view);
+        return;
+    }
+
     if open.input.is_empty() {
         let name = sanitize(&state.conversation_title(open.id)).into_owned();
         let hint = truncate(&format!("Message {name}…"), usize::from(inner.width)).into_owned();
@@ -659,6 +677,64 @@ fn render_input(
     if focused {
         frame.set_cursor_position(Position::new(x, y));
     }
+}
+
+/// The box while a voice note is recorded (D184): the time, the last
+/// moments' loudness and the keys.
+fn recording_line(
+    frame: &mut Frame<'_>,
+    area: Rect,
+    recording: &crate::app::state::Recording,
+    view: &View<'_>,
+) {
+    use crate::app::state::RecordingPhase;
+    let theme = view.theme;
+    let time = faro_core::audio::format_duration(recording.elapsed_ms / 1000);
+    let (marker, label, hint) = match recording.phase {
+        RecordingPhase::Starting => ("○", "starting the microphone…".to_owned(), "esc cancel"),
+        RecordingPhase::Recording => ("●", time, "enter stop · esc discard"),
+        RecordingPhase::Saving => ("●", format!("{time} saving…"), ""),
+    };
+    let meter: String = (0..crate::app::update::recording::METER_BARS)
+        .map(|slot| {
+            let from_end = crate::app::update::recording::METER_BARS - slot;
+            recording
+                .levels
+                .len()
+                .checked_sub(from_end)
+                .and_then(|i| recording.levels.get(i))
+                .map_or('▁', |&level| {
+                    faro_core::audio::WAVEFORM_GLYPHS
+                        .get(usize::from(level))
+                        .copied()
+                        .unwrap_or('█')
+                })
+        })
+        .collect();
+    let live = recording.phase == RecordingPhase::Recording;
+    let marker_style = if live {
+        Style::new().fg(theme.error).add_modifier(Modifier::BOLD)
+    } else {
+        Style::new().fg(theme.warning).add_modifier(Modifier::BOLD)
+    };
+    let lead = format!("{marker} {label} ");
+    let room = usize::from(area.width);
+    let mut spans = vec![
+        Span::styled(format!("{marker} "), marker_style),
+        Span::styled(format!("{label} "), Style::new().fg(theme.text)),
+    ];
+    // The meter matters more than the keys: it shows the microphone works.
+    let used = lead.width();
+    let with_meter = used + meter.width();
+    if room >= with_meter {
+        spans.push(Span::styled(meter, Style::new().fg(theme.accent)));
+        if room - with_meter >= 2 + hint.width() {
+            spans.push(Span::styled(format!("  {hint}"), theme.muted()));
+        }
+    } else if room >= used + hint.width() {
+        spans.push(Span::styled(hint, theme.muted()));
+    }
+    frame.render_widget(Paragraph::new(Line::from(spans)), area);
 }
 
 fn render_restriction_banner(

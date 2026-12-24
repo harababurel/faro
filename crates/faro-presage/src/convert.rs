@@ -937,7 +937,7 @@ pub fn attachment_spec(att: &OutgoingAttachment, length: usize) -> AttachmentSpe
         length,
         file_name: att.file_name.clone(),
         preview: None,
-        voice_note: None,
+        voice_note: att.voice_note.then_some(true),
         borderless: None,
         width: att.width,
         height: att.height,

@@ -23,6 +23,7 @@ fn image() -> StagedAttachment {
         size: 285_083,
         width: Some(600),
         height: Some(313),
+        voice: None,
     }
 }
 

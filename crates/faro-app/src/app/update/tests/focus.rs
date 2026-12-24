@@ -124,6 +124,7 @@ fn a_staged_attachment_consumes_escape() {
         size: 16_384,
         width: Some(800),
         height: Some(600),
+        voice: None,
     };
     update(&mut state, AppEvent::FileStaged(Ok(staged)));
     assert!(state.open.as_ref().unwrap().staged_attachment.is_some());

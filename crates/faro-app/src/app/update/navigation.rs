@@ -92,6 +92,7 @@ pub fn on_action(state: &mut State, action: Action) -> Vec<Effect> {
         Action::Lock => return super::lock_screen(state),
         Action::PasteImage => return super::sending::paste_image(state),
         Action::ViewStagedImage => super::sending::view_staged(state),
+        Action::RecordVoiceNote => return super::recording::toggle(state),
     }
     vec![]
 }

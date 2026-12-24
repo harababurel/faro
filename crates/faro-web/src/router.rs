@@ -6,7 +6,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use faro_app::app::event::{AppEvent, Command, Effect};
+use faro_app::app::event::{AppEvent, Command, Effect, RecordControl, RecordingEvent};
 use faro_app::app::state::{BlockGlyphs, GraphicsSupport, State, Terminal, TerminalName};
 use faro_core::domain::MessageRef;
 use tokio::sync::mpsc::UnboundedSender;
@@ -70,6 +70,16 @@ impl Router {
                 | Effect::CheckForUpdate
                 | Effect::CancelClipboardPaste
                 | Effect::DiscardStagedImage(_) => true,
+                // No microphone in the demo.
+                Effect::Record(RecordControl::Start { id, .. }) => {
+                    self.answer(AppEvent::Recording {
+                        id,
+                        event: RecordingEvent::Failed(
+                            "The demo can't record: it has no microphone to use".to_owned(),
+                        ),
+                    })
+                }
+                Effect::Record(RecordControl::Stop | RecordControl::Cancel) => true,
                 // No pictures folder: each visit fetches them into memory (D162).
                 Effect::ListPictures => self.answer(AppEvent::PicturesListed(Vec::new())),
                 Effect::StopAudio => {

@@ -2641,6 +2641,11 @@ fn open_conversation_commands(state: &State) -> Vec<Item> {
             "Paste an image from the clipboard",
             state.keymap.hint(&[Action::PasteImage], Focus::Input),
         ),
+        command(
+            PaletteCommand::Action(Action::RecordVoiceNote),
+            "Record a voice note",
+            state.keymap.hint(&[Action::RecordVoiceNote], Focus::Input),
+        ),
         Item::new(
             ItemKind::Level(Level::ChatLinks),
             "Links & files in this chat…",

@@ -59,6 +59,7 @@ fn saved(effects: &[Effect], id: ConversationId) -> Option<ConversationState> {
         | Effect::ReadClipboardImage { .. }
         | Effect::CancelClipboardPaste
         | Effect::DiscardStagedImage(_)
+        | Effect::Record(_)
         | Effect::ListFiles(_)
         | Effect::CheckCommand(_)
         | Effect::StageFile(_)

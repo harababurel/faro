@@ -25,6 +25,7 @@ mod effects;
 pub mod images;
 mod linear_runner;
 pub mod pictures;
+pub mod recorder;
 pub mod system;
 pub mod updates;
 
@@ -397,6 +398,7 @@ pub(super) async fn shutdown(
     // next start (`Store::fail_unsent`).
     command_task.abort();
     router.audio.borrow_mut().stop();
+    router.recorder.borrow_mut().cancel();
     let Router {
         effects, config, ..
     } = router;
@@ -457,6 +459,8 @@ pub(super) struct Router {
     config: mpsc::UnboundedSender<faro_core::config::SettingEdit>,
     results: mpsc::UnboundedSender<AppEvent>,
     audio: std::cell::RefCell<system::AudioPlayer>,
+    /// The voice note being recorded (D184).
+    recorder: std::cell::RefCell<recorder::Recorder>,
     /// Clipboard reads and cancellations go to the app loop, which owns the terminal input (D90).
     clipboard: mpsc::UnboundedSender<clipboard::Action>,
 }
@@ -476,6 +480,7 @@ impl Router {
             config,
             results,
             audio: std::cell::RefCell::new(system::AudioPlayer::default()),
+            recorder: std::cell::RefCell::default(),
             clipboard,
         };
         (router, requests)
@@ -579,6 +584,12 @@ impl Router {
             Effect::CancelClipboardPaste => self.clipboard.send(clipboard::Action::Cancel).is_ok(),
             Effect::DiscardStagedImage(path) => {
                 clipboard::discard_file(path);
+                true
+            }
+            Effect::Record(control) => {
+                self.recorder
+                    .borrow_mut()
+                    .control(control, &state.attachments_dir, &self.results);
                 true
             }
             Effect::Bell => {

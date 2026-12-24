@@ -899,3 +899,14 @@ Notes (version, OS, terminal, what went wrong):
 - [ ] **Replies, reactions and `@mentions` on iOS 8.41+:** from faro, send a quoted reply, a reaction (and reaction removal), and a group `@mention`: all three appear properly on Signal iOS 8.41+.
 
 Notes (version, OS, terminal, what went wrong):
+
+## Recording voice notes (D184)
+
+- [ ] **Capture with a real microphone:** with `ffmpeg` installed, press `Ctrl+R` in a chat (also `Ctrl+P` › *Record a voice note*). On Linux with PipeWire/PulseAudio (or plain ALSA) the bar shows `● 0:01 …  enter stop · esc discard` with a meter that follows your voice within a fraction of a second. Without `ffmpeg` the notice says to install it.
+- [ ] **macOS:** the first recording makes macOS ask for microphone access for the terminal; after allowing it, the meter moves. (The avfoundation inputs are untested.)
+- [ ] **Stop and discard:** `Enter` or `Ctrl+R` stops and shows `🎤 voice note 0:0x ▁▃… · NN KB  esc remove` above the input; `Esc` while recording discards without anything staged; typing letters (and `Space`) while recording does nothing; `Ctrl+P` still opens the palette.
+- [ ] **Send and interop:** press `Enter` on the staged voice note: it appears as `▶ 0:0x ▂▄▆… · NN KB`, `x` plays it back (use your own ears), and in **Signal on the phone** (Android and iOS) it shows as a voice message with a waveform and plays. The file is small (about 4 KB per second).
+- [ ] **Limits and refusals:** over SSH or mosh `Ctrl+R` says the microphone would be the remote machine's and suggests *Send a file…*; with a file already staged, while editing a message and with no chat open it refuses with a notice. Switching to another chat, `Alt+L` and `Ctrl+Q` during a recording throw it away (no file is left in `<data dir>/attachments/`). A recording stops by itself after 15 minutes (optional, slow).
+- [ ] **Web demo:** on getfaro.dev `Ctrl+R` still reloads the page (the demo's config unbinds it); *Record a voice note* in the palette answers that the demo has no microphone to use, and nothing is recorded.
+
+Notes (version, OS, terminal, what went wrong):

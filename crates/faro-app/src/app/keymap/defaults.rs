@@ -40,6 +40,11 @@ pub const NAMES: &[(&str, &str, Action)] = &[
         "Show the image about to be sent",
         Action::ViewStagedImage,
     ),
+    (
+        "attachment.record_voice_note",
+        "Record a voice note",
+        Action::RecordVoiceNote,
+    ),
     ("app.lock", "Lock screen", Action::Lock),
     (
         "conversation.previous",
@@ -357,6 +362,8 @@ pub const BINDINGS: &[(Context, &str, Action)] = &[
     // Clipboard images (D91): Cmd+V and Ctrl+Shift+V are the terminal's own.
     (Global, "ctrl+v", Action::PasteImage),
     (Global, "ctrl+o", Action::ViewStagedImage),
+    // Voice notes (D184): `Ctrl+R` in the message box starts and stops one.
+    (Input, "ctrl+r", Action::RecordVoiceNote),
     (Global, "tab", Action::FocusNext),
     (Global, "shift+tab", Action::FocusPrevious),
     (Global, "pgup", Action::PageUp),

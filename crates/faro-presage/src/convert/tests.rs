@@ -1031,3 +1031,22 @@ fn text_styles_round_trip_between_utf16_and_bytes() {
     };
     assert_eq!(round_tripped, edited_body);
 }
+
+/// D184: a recorded voice note is uploaded flagged as one, a plain file isn't.
+#[test]
+fn recordings_are_uploaded_as_voice_notes() {
+    let mut attachment = OutgoingAttachment {
+        path: "/data/attachments/recording-1.m4a".into(),
+        content_type: "audio/aac".into(),
+        file_name: Some("voice-1.m4a".into()),
+        size: 21_000,
+        width: None,
+        height: None,
+        voice_note: true,
+    };
+    let spec = attachment_spec(&attachment, 21_000);
+    assert_eq!(spec.voice_note, Some(true));
+    assert_eq!(spec.content_type, "audio/aac");
+    attachment.voice_note = false;
+    assert_eq!(attachment_spec(&attachment, 21_000).voice_note, None);
+}

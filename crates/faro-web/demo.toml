@@ -23,6 +23,8 @@ bell = false
 [keybindings.input]
 # Closes the tab. Alt+Backspace and Ctrl+Backspace still delete a word.
 "ctrl+w" = "none"
+# Reloads the page, and the demo has no microphone to record with (D184).
+"ctrl+r" = "none"
 
 [keybindings.global]
 # Paste: the browser's paste event brings the text. Clipboard images are a
