@@ -7,7 +7,7 @@ use crate::app::term_event::{
 use faro_core::domain::ConversationId;
 use ratatui::layout::Position;
 
-use super::{curation, open_conversation, palette, quit, resize, selection};
+use super::{curation, open_conversation, palette, playback, quit, resize, selection};
 use crate::app::event::Effect;
 use crate::app::input::Input;
 use crate::app::keymap::{Action, Edit, WHEEL_ROWS};
@@ -70,6 +70,7 @@ pub fn on_action(state: &mut State, action: Action) -> Vec<Effect> {
         Action::DeleteMessage => return selection::delete_message(state),
         Action::OpenLink => return selection::open_link(state),
         Action::PlayVoiceNote => return selection::play_voice_note(state),
+        Action::Playback(key) => return playback::on_key(state, key),
         Action::TranscribeVoiceNote => return selection::transcribe_voice_note(state),
         Action::ViewThread => return selection::open_thread(state),
         Action::DownloadAttachment => return selection::download_attachment(state),

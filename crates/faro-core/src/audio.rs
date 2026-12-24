@@ -306,6 +306,19 @@ pub fn format_duration(secs: u32) -> String {
     }
 }
 
+/// A playback speed in percent as people write it: `1×`, `1.5×`, `0.75×` (D183).
+pub fn format_speed(percent: u16) -> String {
+    let whole = percent / 100;
+    let part = percent % 100;
+    if part == 0 {
+        format!("{whole}×")
+    } else if part.is_multiple_of(10) {
+        format!("{whole}.{}×", part / 10)
+    } else {
+        format!("{whole}.{part:02}×")
+    }
+}
+
 /// Render amplitude bars (`0..=7`) as single-cell block characters (`▁`..`█`).
 pub fn format_waveform(bars: &[u8]) -> String {
     bars.iter()
@@ -408,6 +421,16 @@ mod tests {
         assert_eq!(format_duration(9), "0:09");
         assert_eq!(format_duration(74), "1:14");
         assert_eq!(format_duration(3_661), "1:01:01");
+    }
+
+    #[test]
+    fn speeds_are_written_the_way_people_say_them() {
+        assert_eq!(format_speed(100), "1×");
+        assert_eq!(format_speed(150), "1.5×");
+        assert_eq!(format_speed(200), "2×");
+        assert_eq!(format_speed(75), "0.75×");
+        assert_eq!(format_speed(125), "1.25×");
+        assert_eq!(format_speed(175), "1.75×");
     }
 
     #[test]

@@ -64,12 +64,14 @@ impl Router {
                 Effect::Backend(command) => self.commands.send(command).is_ok(),
                 Effect::CheckTerminal => self.answer(AppEvent::TerminalChecked(BROWSER)),
                 // Settings last for the visit (D-c): the state already has them.
-                // The demo never checks for updates (D148).
+                // The demo never checks for updates (D148), and its player plays
+                // a note once, from the start (D183).
                 Effect::SaveSetting(_)
                 | Effect::DesktopNotify { .. }
                 | Effect::CheckForUpdate
                 | Effect::CancelClipboardPaste
-                | Effect::DiscardStagedImage(_) => true,
+                | Effect::DiscardStagedImage(_)
+                | Effect::ControlAudio(_) => true,
                 // No pictures folder: each visit fetches them into memory (D162).
                 Effect::ListPictures => self.answer(AppEvent::PicturesListed(Vec::new())),
                 Effect::StopAudio => {
@@ -164,6 +166,12 @@ impl Router {
             });
         };
         let results = self.results.clone();
+        // The browser's player can't pause, seek or change speed (D183).
+        self.answer(AppEvent::PlaybackControls {
+            message,
+            index,
+            available: false,
+        });
         self.page.play(
             blob.bytes,
             Box::new(move |error| {

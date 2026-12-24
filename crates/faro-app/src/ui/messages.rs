@@ -866,10 +866,22 @@ fn voice_note_lines(
         .duration_secs
         .map_or_else(|| "0:00".to_owned(), faro_core::audio::format_duration);
 
-    let spans = if let Some(elapsed) = state.playing_voice_note(msg_ref, index) {
+    let spans = if let Some(note) = state.playing_note(msg_ref, index) {
+        let elapsed = note.elapsed_secs;
         let elapsed_str = faro_core::audio::format_duration(elapsed);
-        let head = format!("■ {elapsed_str} / {duration} ");
-        let tail = " · playing";
+        // Paused shows the play glyph, as a player does (D183).
+        let glyph = if note.paused { '▶' } else { '■' };
+        let head = format!("{glyph} {elapsed_str} / {duration} ");
+        let state_word = if note.paused { "paused" } else { "playing" };
+        // The speed is only worth a word when it isn't the usual one.
+        let tail = if note.speed_pct == 100 {
+            format!(" · {state_word}")
+        } else {
+            format!(
+                " · {state_word} {}",
+                faro_core::audio::format_speed(note.speed_pct)
+            )
+        };
         let played_count = match attachment.duration_secs.filter(|&d| d > 0) {
             Some(total) => {
                 (usize::try_from(elapsed.min(total)).unwrap_or(0) * bars.len())
@@ -892,7 +904,7 @@ fn voice_note_lines(
             if !remaining.is_empty() {
                 row.push(Span::styled(remaining, theme.muted()));
             }
-            row.push(Span::styled(tail.to_owned(), Style::new().fg(theme.accent)));
+            row.push(Span::styled(tail, Style::new().fg(theme.accent)));
             row
         } else {
             vec![Span::styled(

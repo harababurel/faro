@@ -623,6 +623,7 @@ mod tests {
             index: 0,
             path: path.clone(),
             player: String::new(),
+            speed_pct: 100,
         };
         session.router.dispatch(vec![play], &session.state);
         pump(&mut session, &mut inbox, Duration::from_millis(10)).await;

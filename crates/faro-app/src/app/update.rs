@@ -30,6 +30,7 @@ pub(crate) mod navigation;
 mod notify;
 pub(crate) mod palette;
 mod pictures;
+pub(crate) mod playback;
 pub(crate) mod presence;
 mod resize;
 pub(crate) mod selection;
@@ -88,6 +89,8 @@ pub fn affects_view(event: &AppEvent) -> bool {
         | AppEvent::ClipboardCancelled
         | AppEvent::ClipboardDrained
         | AppEvent::PlaybackFinished { .. }
+        | AppEvent::PlaybackControls { .. }
+        | AppEvent::PlaybackProgress { .. }
         | AppEvent::Transcribed { .. }
         | AppEvent::PicturesListed(_)
         | AppEvent::PictureFetched { .. }
@@ -231,6 +234,33 @@ fn route(state: &mut State, event: AppEvent) -> Vec<Effect> {
             selection::on_playback_finished(state, message, index, error);
             vec![]
         }
+        AppEvent::PlaybackControls {
+            message,
+            index,
+            available,
+        } => {
+            playback::on_controls(state, message, index, available);
+            vec![]
+        }
+        AppEvent::PlaybackProgress {
+            message,
+            index,
+            position_ms,
+            duration_ms,
+            paused,
+            speed_pct,
+        } => {
+            playback::on_progress(
+                state,
+                message,
+                index,
+                position_ms,
+                duration_ms,
+                paused,
+                speed_pct,
+            );
+            vec![]
+        }
         AppEvent::PicturesListed(found) => pictures::on_listed(state, found),
         AppEvent::PictureFetched {
             conversation,
@@ -311,12 +341,7 @@ fn on_tick(state: &mut State) -> Vec<Effect> {
     let now = Instant::now();
     expire_typing(state, now);
     if let Some(playing) = state.playing.as_mut() {
-        let elapsed = u32::try_from(now.saturating_duration_since(playing.started_at).as_secs())
-            .unwrap_or(u32::MAX);
-        playing.elapsed_secs = match playing.duration_secs {
-            Some(total) if total > 0 => elapsed.min(total),
-            Some(_) | None => elapsed,
-        };
+        playing.refresh(now);
     }
     if state
         .notice

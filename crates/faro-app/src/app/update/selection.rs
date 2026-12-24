@@ -1443,11 +1443,17 @@ fn play_one_voice_note(state: &mut State, target: MessageRef, index: usize) -> V
     };
     let duration_secs = att.duration_secs;
     let player = state.config.voice.player.clone();
+    let speed_pct = state.playback_speed;
     state.playing = Some(PlayingVoiceNote {
         conversation,
         message: target,
         index,
-        started_at: Instant::now(),
+        position_ms: 0,
+        anchor: Instant::now(),
+        speed_pct,
+        paused: false,
+        controls: None,
+        trust_player_after: None,
         elapsed_secs: 0,
         duration_secs,
     });
@@ -1456,6 +1462,7 @@ fn play_one_voice_note(state: &mut State, target: MessageRef, index: usize) -> V
         index,
         path,
         player,
+        speed_pct,
     }]
 }
 

@@ -1709,6 +1709,7 @@ fn voice_note_playback_and_remote_session_guard() {
             index: 0,
             path: voice_path.clone(),
             player: "mpv".into(),
+            speed_pct: 100,
         }]
     );
     assert_eq!(state.playing_voice_note(target, 0), Some(0));
@@ -1735,6 +1736,7 @@ fn voice_note_playback_and_remote_session_guard() {
             index: 0,
             path: voice_path.clone(),
             player: "mpv".into(),
+            speed_pct: 100,
         }]
     );
     update(
@@ -3868,6 +3870,7 @@ mod notify;
 mod palette;
 mod people;
 mod pictures;
+mod playback;
 mod presence;
 mod resize;
 mod settings;

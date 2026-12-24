@@ -65,6 +65,7 @@ fn saved(effects: &[Effect], id: ConversationId) -> Option<ConversationState> {
         | Effect::CheckPaste { .. }
         | Effect::PlayAudio { .. }
         | Effect::StopAudio
+        | Effect::ControlAudio(_)
         | Effect::CheckTerminal
         | Effect::Bell
         | Effect::DesktopNotify { .. }

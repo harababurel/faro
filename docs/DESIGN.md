@@ -405,8 +405,9 @@ Keys in the message pane: `d` download, `v` view (for an image, else open locall
 **Row and playback (D80, D81).**
 - In both `Bubbles` and `Irc` layouts, a voice note renders as its own row:
   - Idle: `▶ 0:14 ▂▄▆█▅▃▂▆█▄▃▁▃▅▄▂ · 42 KB` (plus `· downloading…`, `· not downloaded (d)`, `· transcribing…`, etc. when applicable).
-  - Playing: `■ 0:05 / 0:14 ▂▄▆█▅▃▂▆█▄▃▁▃▅▄▂ · playing`, with played waveform bars in `accent` and remaining bars muted.
+  - Playing: `■ 0:05 / 0:14 ▂▄▆█▅▃▂▆█▄▃▁▃▅▄▂ · playing`, with played waveform bars in `accent` and remaining bars muted; `▶ … · paused` while paused, and the speed after the word when it isn't 1× (`· playing 1.5×`). Leaving the chat (switching or `Esc`) stops playback, as before.
 - Pressing `x` (or `v` when the attachment is a voice note) plays or stops the selected voice note through an external player (`[voice] player = "auto"`: `afplay` on macOS; `mpv --no-video --really-quiet`, `ffplay -nodisp -autoexit -loglevel quiet`, `pw-play`, `paplay`, `aplay -q` on Linux/Unix, or a custom command). At most one player child runs at a time; a 1 s timer (`AppEvent::PlaybackTick`) advances progress until the child exits (`AppEvent::PlaybackFinished`).
+- **Controls (D183):** with mpv the player runs under JSON IPC (`crates/faro/src/app/player.rs`: a private `0700` socket directory, `observe_property` for time, length, pause and speed), so the reducer can tell it to pause, seek and change speed (`Effect::ControlAudio`). While a note plays, in the message pane: `p` pause / resume, `←`/`h` and `→`/`l` ±5 s, `<`/`>` the previous / next speed of 0.75 · 1 · 1.25 · 1.5 · 1.75 · 2× (kept until faro closes); the footer hints show these keys. The reducer extrapolates the position from the last report (`PlayingVoiceNote::position_at`), so the row advances without a timer per frame. Players other than mpv (`ffplay`, `paplay`, `aplay`, `afplay`, a custom command) can only play and stop: the controls say so in a notice and the speed isn't drawn. The web demo has no controls (it has no player).
 - **Over SSH or mosh (`State::env.over_ssh || State::env.mosh`):** sound would play on the remote host, so `Play` refuses with a notice pointing to `s` (*Save to Downloads*) and *Copy path* (OSC 52), and the message menu omits *Play*.
 
 **Opt-in Whisper transcription (D82, settings reworked in D145).**
@@ -468,7 +469,7 @@ Sketch:
 # auto_download = "images" # "images" | "all" | "off" (D75)
 
 [voice]
-# player = "auto"                       # "auto" | command (D81)
+# player = "auto"                       # "auto" | command (D81); mpv takes pause, seek and speed (D183)
 # transcribe = "off"                    # "off" | "local" | "remote" (D82)
 # auto_transcribe = false               # transcribe voice notes in the open chat as they arrive (D145)
 # transcribe_max_secs = 300             # longest note auto-transcribed (seconds)

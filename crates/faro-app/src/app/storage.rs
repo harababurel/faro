@@ -166,6 +166,7 @@ async fn run(store: &Store, effect: Effect) -> Result<Option<AppEvent>, StoreErr
         | Effect::OpenFile(_)
         | Effect::PlayAudio { .. }
         | Effect::StopAudio
+        | Effect::ControlAudio(_)
         | Effect::SaveToDownloads { .. }
         | Effect::ListFiles(_)
         | Effect::ListPictures
@@ -260,6 +261,7 @@ async fn write(store: &Store, effect: Effect) -> Result<(), StoreError> {
         | Effect::OpenFile(_)
         | Effect::PlayAudio { .. }
         | Effect::StopAudio
+        | Effect::ControlAudio(_)
         | Effect::SaveToDownloads { .. }
         | Effect::ListFiles(_)
         | Effect::ListPictures

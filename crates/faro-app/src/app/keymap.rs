@@ -59,6 +59,8 @@ pub enum Action {
     DeleteMessage,
     OpenLink,
     PlayVoiceNote,
+    /// Pause, seek and speed of the voice note that plays (D183).
+    Playback(PlaybackKey),
     TranscribeVoiceNote,
     DownloadAttachment,
     OpenAttachment,
@@ -92,6 +94,19 @@ pub enum Action {
     /// `Ctrl+O`: show the staged image before sending it (D91).
     ViewStagedImage,
     Palette(PaletteKey),
+}
+
+/// What the keys for the voice note that is playing do (D183).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackKey {
+    /// Pause or resume.
+    Toggle,
+    /// Five seconds back or forward.
+    Back,
+    Forward,
+    /// The next lower or higher speed.
+    Slower,
+    Faster,
 }
 
 /// Keys while the palette is open: moving through the results, editing the

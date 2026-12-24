@@ -1579,14 +1579,32 @@ fn voice_note_renders_waveform_progress_and_transcript() {
         conversation: climbing(),
         message: target,
         index: 0,
-        started_at: faro_core::rt::Instant::now(),
+        position_ms: 7_000,
+        anchor: faro_core::rt::Instant::now(),
+        speed_pct: 100,
+        paused: false,
+        controls: Some(true),
+        trust_player_after: None,
         elapsed_secs: 7,
         duration_secs: Some(14),
     });
     let playing = snapshot(&draw(&state, 100, 24));
     assert!(
-        playing.contains("■ 0:07 / 0:14 ▁▂▃▄▅▆▇██▇▆▅▄▃▂▁ · playing"),
+        playing.contains("■ 0:07 / 0:14 ▁▂▃▄▅▆▇██▇▆▅▄▃▂▁ · playing\n")
+            || playing.contains("■ 0:07 / 0:14 ▁▂▃▄▅▆▇██▇▆▅▄▃▂▁ · playing "),
         "{playing}"
+    );
+    assert!(!playing.contains("playing 1"), "{playing}");
+
+    // Paused and quicker: the play glyph, and the speed after it.
+    if let Some(note) = state.playing.as_mut() {
+        note.paused = true;
+        note.speed_pct = 150;
+    }
+    let paused = snapshot(&draw(&state, 100, 24));
+    assert!(
+        paused.contains("▶ 0:07 / 0:14 ▁▂▃▄▅▆▇██▇▆▅▄▃▂▁ · paused 1.5×"),
+        "{paused}"
     );
     assert_drawable(&compatible(state), 100, 24);
 }
