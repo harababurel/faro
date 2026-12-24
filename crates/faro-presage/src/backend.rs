@@ -1219,6 +1219,20 @@ impl Backend for PresageBackend {
         outcome
     }
 
+    /// One delivery receipt per sender, for all their new messages at once
+    /// (D182). Each is tried even if another failed; the first error is
+    /// returned.
+    async fn mark_delivered(&self, messages: &[MessageRef]) -> Result<()> {
+        let mut outcome = Ok(());
+        for (sender, receipt) in convert::delivery_receipts(messages, self.me) {
+            let sent = self
+                .deliver(ConversationId::Direct(sender), receipt, now_millis())
+                .await;
+            outcome = outcome.and(sent);
+        }
+        outcome
+    }
+
     async fn send_typing(&self, to: ConversationId, state: TypingState) -> Result<()> {
         let now = now_millis();
         let group = match to {

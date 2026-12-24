@@ -166,6 +166,14 @@ pub trait Backend {
         receipts: bool,
     ) -> impl Future<Output = Result<()>>;
 
+    /// Tell the senders these messages reached us (delivery receipts, D182):
+    /// the first tick they see. Signal sends them for every message, whatever
+    /// the read-receipt setting says. A backend that has no receipts keeps the
+    /// default, which does nothing.
+    fn mark_delivered(&self, _messages: &[MessageRef]) -> impl Future<Output = Result<()>> {
+        std::future::ready(Ok(()))
+    }
+
     fn send_typing(
         &self,
         to: ConversationId,
