@@ -4,7 +4,7 @@
 use faro_core::domain::TextStyle;
 
 use super::Context::{Conversations, Global, Input, Messages};
-use super::{Action, Context, Curate, Edit};
+use super::{Action, Context, Curate, Edit, PlaybackKey};
 
 /// Every bindable action: its config name and what the keybinding list
 /// (palette, `?`) calls it.
@@ -310,6 +310,31 @@ pub const NAMES: &[(&str, &str, Action)] = &[
         Action::TranscribeVoiceNote,
     ),
     (
+        "playback.toggle",
+        "Pause or resume the voice note",
+        Action::Playback(PlaybackKey::Toggle),
+    ),
+    (
+        "playback.back",
+        "Voice note: 5 seconds back",
+        Action::Playback(PlaybackKey::Back),
+    ),
+    (
+        "playback.forward",
+        "Voice note: 5 seconds forward",
+        Action::Playback(PlaybackKey::Forward),
+    ),
+    (
+        "playback.slower",
+        "Voice note: slower",
+        Action::Playback(PlaybackKey::Slower),
+    ),
+    (
+        "playback.faster",
+        "Voice note: faster",
+        Action::Playback(PlaybackKey::Faster),
+    ),
+    (
         "attachments.download",
         "Download attachment",
         Action::DownloadAttachment,
@@ -478,6 +503,13 @@ pub const BINDINGS: &[(Context, &str, Action)] = &[
     (Messages, "D", Action::DeleteMessage),
     (Messages, "o", Action::OpenLink),
     (Messages, "x", Action::PlayVoiceNote),
+    (Messages, "p", Action::Playback(PlaybackKey::Toggle)),
+    (Messages, "left", Action::Playback(PlaybackKey::Back)),
+    (Messages, "h", Action::Playback(PlaybackKey::Back)),
+    (Messages, "right", Action::Playback(PlaybackKey::Forward)),
+    (Messages, "l", Action::Playback(PlaybackKey::Forward)),
+    (Messages, "<", Action::Playback(PlaybackKey::Slower)),
+    (Messages, ">", Action::Playback(PlaybackKey::Faster)),
     (Messages, "t", Action::TranscribeVoiceNote),
     (Messages, "T", Action::ViewThread),
     (Messages, "d", Action::DownloadAttachment),

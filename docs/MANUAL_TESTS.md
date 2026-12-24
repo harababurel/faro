@@ -272,6 +272,12 @@ Use a separate data dir for the test account, e.g. `--data-dir ~/.local/share/fa
   - When running locally (not over SSH or mosh), select a downloaded voice note (`↑` or click) and press `x` (or `v`, or `Enter` › *Play*): audio plays through the system player (`afplay` on macOS, `mpv`/`ffplay`/`pw-play`/`paplay`/`aplay` on Linux, or `[voice] player` in `config.toml`).
   - While playing, the row shows `■ 0:01 / 0:04 … · playing`, advancing every second and colouring the played portion of the 16-bar waveform in the theme's accent colour.
   - Pressing `x` (or `Enter` › *Stop*) stops playback immediately; starting another voice note stops the first.
+- [ ] **Voice note controls (D183; needs mpv and a real voice note, not over SSH or mosh):**
+  - Play a note with `x`: the row reads `■ 0:03 / 0:14 … · playing` and the footer hints show `p pause · ←/→ seek · </> speed · x stop`. `p` pauses (`▶ … · paused`), `p` again resumes where it stopped; the time does not run while paused.
+  - `→`/`l` and `←`/`h` jump 5 s: the time and the played part of the waveform follow at once and the sound jumps with them. At the ends they stop at 0:00 and the end; going past the end finishes the note.
+  - `>` / `<` step through 0.75 · 1 · 1.25 · 1.5 · 1.75 · 2×: the pitch stays natural, the time runs faster or slower accordingly, the notice says `Speed 1.5×` and the row says `· playing 1.5×`. Play another note: it starts at that speed (until faro is restarted).
+  - Switching chats or `Esc` stops the sound, as before.
+  - Remove mpv from `PATH` (or set `[voice] player = "ffplay"`): playing works, but `p`, `←`/`→` and the speed keys say the player can't do that, and no speed is drawn on the row.
 - [ ] **SSH and mosh playback guard:** over SSH (`SSH_CONNECTION` / `SSH_TTY`) or mosh, pressing `x` on a voice note does not play audio on the remote host; instead it shows a warning notice pointing to `s` (*Save to Downloads*) and *Copy path* (OSC 52), and the message menu omits *Play*.
 - [x] **Opt-in local Whisper transcription (`[voice] transcribe = "local"`):** (owner, 2026-10-19, Mac mini with OpenAI Whisper: transcripts of real voice notes, the *Voice notes* settings and their navigation, *Auto-transcribe* on and off, D145.)
   - `Ctrl+P` › `:` › *Voice notes* › *Transcription* › `local` (or `transcribe = "local"` under `[voice]` in `config.toml`).

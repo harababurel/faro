@@ -25,6 +25,7 @@ mod effects;
 pub mod images;
 mod linear_runner;
 pub mod pictures;
+pub mod player;
 pub mod system;
 pub mod updates;
 
@@ -456,7 +457,7 @@ pub(super) struct Router {
     effects: mpsc::UnboundedSender<Effect>,
     config: mpsc::UnboundedSender<faro_core::config::SettingEdit>,
     results: mpsc::UnboundedSender<AppEvent>,
-    audio: std::cell::RefCell<system::AudioPlayer>,
+    audio: std::cell::RefCell<player::AudioPlayer>,
     /// Clipboard reads and cancellations go to the app loop, which owns the terminal input (D90).
     clipboard: mpsc::UnboundedSender<clipboard::Action>,
 }
@@ -475,7 +476,7 @@ impl Router {
             effects,
             config,
             results,
-            audio: std::cell::RefCell::new(system::AudioPlayer::default()),
+            audio: std::cell::RefCell::new(player::AudioPlayer::default()),
             clipboard,
         };
         (router, requests)
@@ -530,14 +531,26 @@ impl Router {
                 index,
                 path,
                 player,
+                speed_pct,
             } => {
-                self.audio
-                    .borrow_mut()
-                    .play(message, index, path, player, self.results.clone());
+                self.audio.borrow_mut().play(
+                    player::Request {
+                        message,
+                        index,
+                        path,
+                        player,
+                        speed_pct,
+                    },
+                    self.results.clone(),
+                );
                 true
             }
             Effect::StopAudio => {
                 self.audio.borrow_mut().stop();
+                true
+            }
+            Effect::ControlAudio(control) => {
+                self.audio.borrow().control(control);
                 true
             }
             Effect::SaveToDownloads {

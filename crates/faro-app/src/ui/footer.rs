@@ -10,7 +10,7 @@ use ratatui::widgets::Paragraph;
 
 use super::text::{sanitize, truncate, width};
 use super::{View, focused};
-use crate::app::keymap::{Action, Curate};
+use crate::app::keymap::{Action, Curate, PlaybackKey};
 use crate::app::palette::Level;
 use crate::app::state::{Focus, Geometry, NoticeLevel, Popup, SidebarView, State};
 
@@ -65,6 +65,26 @@ const MESSAGE_HINTS: Hints = &[
     (&[Action::ReactPicker], "react"),
     (&[Action::Copy], "copy"),
     (&[Action::OpenLink], "open link"),
+    (&[Action::Escape], "back"),
+];
+/// While a voice note plays and the message pane has the keys (D183).
+const PLAYING_HINTS: Hints = &[
+    (&[Action::Playback(PlaybackKey::Toggle)], "pause"),
+    (
+        &[
+            Action::Playback(PlaybackKey::Back),
+            Action::Playback(PlaybackKey::Forward),
+        ],
+        "seek",
+    ),
+    (
+        &[
+            Action::Playback(PlaybackKey::Slower),
+            Action::Playback(PlaybackKey::Faster),
+        ],
+        "speed",
+    ),
+    (&[Action::PlayVoiceNote], "stop"),
     (&[Action::Escape], "back"),
 ];
 /// Shown after the connection status while the bell is off (plain text: a
@@ -290,7 +310,12 @@ fn hints(state: &State, geometry: &Geometry) -> Vec<(String, &'static str)> {
         };
     }
     let (focus, hints) = if focused(state, geometry, Focus::Messages) {
-        (Focus::Messages, MESSAGE_HINTS)
+        let hints = if state.playing.is_some() {
+            PLAYING_HINTS
+        } else {
+            MESSAGE_HINTS
+        };
+        (Focus::Messages, hints)
     } else if focused(state, geometry, Focus::Conversations) {
         let hints = match state.list.view {
             SidebarView::Chats => CONVERSATION_HINTS,

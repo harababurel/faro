@@ -76,6 +76,8 @@ impl Router {
                     self.page.stop();
                     true
                 }
+                // The demo's player plays a note once, from the start (D183).
+                Effect::ControlAudio(_) => true,
                 // An attachment's path means nothing outside the demo.
                 Effect::Copy(text) if self.blobs.holds(&text) => {
                     self.answer(AppEvent::Unavailable(NOT_HERE.to_owned()))
@@ -164,6 +166,12 @@ impl Router {
             });
         };
         let results = self.results.clone();
+        // The browser's player can't pause, seek or change speed (D183).
+        self.answer(AppEvent::PlaybackControls {
+            message,
+            index,
+            available: false,
+        });
         self.page.play(
             blob.bytes,
             Box::new(move |error| {

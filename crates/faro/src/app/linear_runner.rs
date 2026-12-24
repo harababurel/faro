@@ -213,6 +213,7 @@ const fn allow_effect_in_linear(effect: &Effect) -> bool {
         | Effect::OpenFile(_)
         | Effect::PlayAudio { .. }
         | Effect::StopAudio
+        | Effect::ControlAudio(_)
         | Effect::SaveToDownloads { .. }
         | Effect::ListFiles(_)
         | Effect::CheckCommand(_)

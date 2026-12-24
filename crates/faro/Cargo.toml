@@ -32,7 +32,7 @@ jiff = "0.2.38"
 mio = { version = "1.2.4", features = ["os-poll", "os-ext"] }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm", "layout-cache", "underline-color"] }
 ratatui-image = { version = "11.1", default-features = false, features = ["crossterm"] }
-tokio = { version = "1.53.2", features = ["rt", "macros", "process", "signal", "sync", "time", "fs", "io-util"] }
+tokio = { version = "1.53.2", features = ["rt", "macros", "process", "signal", "sync", "time", "fs", "io-util", "net"] }
 tracing = "0.1.44"
 tracing-appender = "0.2.5"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
@@ -47,7 +47,7 @@ zeroize = "1.8"
 # and rustls (ring) libsignal-service already builds, so nothing new compiles.
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"], optional = true }
 rustls = { version = "0.23", default-features = false, features = ["ring"], optional = true }
-serde_json = { version = "1.0.151", optional = true }
+serde_json = "1.0.151"
 
 # Linux only, off by default; see the `vendored-openssl` feature below. On
 # macOS SQLCipher uses Apple's CommonCrypto, so the feature does nothing there.
@@ -59,7 +59,7 @@ default = ["update-check"]
 # Opt-in update checks (D148): `[updates] check = true` asks GitHub for the
 # latest release. Distro packages that don't want the code at all can build
 # with `--no-default-features`; the setting then says "not in this build".
-update-check = ["dep:reqwest", "dep:rustls", "dep:serde_json"]
+update-check = ["dep:reqwest", "dep:rustls"]
 # Release builds (D133): build OpenSSL from source and link it statically
 # into the bundled SQLCipher, so prebuilt Linux binaries need no system
 # libcrypto. Distro packages (AUR `faro`/`faro-git`) leave this off and

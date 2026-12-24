@@ -22,7 +22,7 @@ Website and live demo (no install): **https://getfaro.dev**
 - **Everything is one keystroke away.** `Ctrl+P` opens one palette for chats, settings, themes, commands and search, and shows the key for each.
 - **Made for SSH and tmux.** Copying works over SSH (OSC 52), the unread count shows in the tmux title, read receipts know whether you're looking, and emoji line up even through mosh.
 - **The chat features you expect.** Replies, reactions, edits, deletes, forwards, mentions, search across all chats, delivery and read receipts, typing indicators, bell and desktop notifications.
-- **Pictures and voice notes.** Inline images (kitty, sixel, iTerm2 or half-blocks), voice notes with waveforms and playback, and optional Whisper transcription (local, or remote only after you agree).
+- **Pictures and voice notes.** Inline images (kitty, sixel, iTerm2 or half-blocks), voice notes with waveforms and playback (pause, seek and speed with mpv), and optional Whisper transcription (local, or remote only after you agree).
 - **Looks the part.** Bubbles or IRC layout, 37 themes with live preview (plus your own), and a commented config file that reloads as you edit it.
 
 ## Install
@@ -140,6 +140,7 @@ Press **`F1`** for every key, or search them in the palette. Every key can be re
 | `d`, `v`, `s` | Download, view, save an attachment to `Downloads` |
 | `S` | Reveal or hide spoilers on the selected message |
 | `x`, `t` / `T` | Play / stop, transcribe a voice note / view quote thread |
+| `p`, `←` / `→` (or `h` / `l`), `<` / `>` | While a voice note plays (needs mpv): pause or resume, back / forward 5 s, slower / faster |
 | `/`, `u` | Search, jump to unread |
 
 **Input:** `@name` and `:shortcode:` complete inline; `Alt+Shift+B`/`I`/`X`/`M`/`S` format bold, italic, strikethrough, monospace and spoilers; readline keys (`Ctrl+A`/`E`/`U`/`K`/`W`, `Alt+B`/`F`/`D`/`U`); `Ctrl+J` is a new line too.

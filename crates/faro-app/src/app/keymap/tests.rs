@@ -253,8 +253,11 @@ fn curation_keys_work_in_the_sidebar_only() {
         ),
         Some(Action::Curate(Curate::MoveUp))
     );
+    // `p` pauses a voice note in the message pane (D183), so mute is the
+    // example of a curation key that does nothing there.
+    assert_eq!(sidebar('m'), Some(Action::Curate(Curate::Mute)));
     assert_eq!(
-        press(KeyCode::Char('p'), KeyModifiers::NONE, Focus::Messages),
+        press(KeyCode::Char('m'), KeyModifiers::NONE, Focus::Messages),
         None
     );
     // Alt+digit jumps to a pinned conversation from anywhere.

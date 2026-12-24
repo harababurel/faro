@@ -101,15 +101,68 @@ pub struct StagedAttachment {
     pub height: Option<u32>,
 }
 
-/// A voice note currently playing in an external audio player (D81).
+/// A voice note currently playing in an external audio player (D81, D183).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlayingVoiceNote {
     pub conversation: ConversationId,
     pub message: MessageRef,
     pub index: usize,
-    pub started_at: Instant,
+    /// Where in the note the player was at `anchor`, in milliseconds. The
+    /// reducer extrapolates from here; the player corrects it now and then.
+    pub position_ms: u32,
+    pub anchor: Instant,
+    /// How fast it plays, in percent (100 = normal).
+    pub speed_pct: u16,
+    pub paused: bool,
+    /// Whether the player takes pause, seek and speed; `None` until it says.
+    pub controls: Option<bool>,
+    /// Progress reports from the player are ignored until then, so one that
+    /// was on its way when the user seeked doesn't jerk the position back.
+    pub trust_player_after: Option<Instant>,
     pub elapsed_secs: u32,
     pub duration_secs: Option<u32>,
+}
+
+impl PlayingVoiceNote {
+    /// The position at `now`, in milliseconds.
+    pub fn position_at(&self, now: Instant) -> u32 {
+        let position = if self.paused {
+            self.position_ms
+        } else {
+            let wall = now.saturating_duration_since(self.anchor).as_millis();
+            let moved = wall * u128::from(self.speed_pct) / 100;
+            self.position_ms
+                .saturating_add(u32::try_from(moved).unwrap_or(u32::MAX))
+        };
+        match self.duration_secs {
+            Some(total) if total > 0 => position.min(total.saturating_mul(1000)),
+            Some(_) | None => position,
+        }
+    }
+
+    /// Bring `elapsed_secs` up to date.
+    pub fn refresh(&mut self, now: Instant) {
+        self.elapsed_secs = self.position_at(now) / 1000;
+    }
+
+    /// Start over from `position_ms` at `now`.
+    pub fn move_to(&mut self, position_ms: u32, now: Instant) {
+        self.position_ms = position_ms;
+        self.anchor = now;
+        self.refresh(now);
+    }
+
+    /// When the shown second changes next; never while paused or once the
+    /// note is over (the player's finish then comes by itself).
+    pub fn next_tick(&self) -> Option<Instant> {
+        if self.paused || self.duration_secs.is_some_and(|d| self.elapsed_secs >= d) {
+            return None;
+        }
+        let boundary = (self.elapsed_secs + 1).saturating_mul(1000);
+        let media_ms = u64::from(boundary.saturating_sub(self.position_ms));
+        let wall_ms = media_ms * 100 / u64::from(self.speed_pct.max(1));
+        Some(self.anchor + Duration::from_millis(wall_ms.max(1)))
+    }
 }
 
 /// One entry in a folder listed for the palette's file picker (D77).
@@ -173,6 +226,9 @@ pub struct State {
     pub sidebar: SidebarScroll,
     /// Dragging the conversation list's border (D156).
     pub resize: SidebarResize,
+    /// How fast voice notes play, in percent (100 = normal): the last speed
+    /// chosen with `<` and `>`, kept until faro closes (D183).
+    pub playback_speed: u16,
     /// Which conversations the sidebar lists (D41).
     pub list: ConversationList,
     /// Where things were on the last frame, for mouse hits and page sizes.
@@ -1208,6 +1264,7 @@ impl State {
                 reveal: true,
             },
             resize: SidebarResize::default(),
+            playback_speed: 100,
             list: ConversationList {
                 view: SidebarView::Chats,
                 allowlist: false,
@@ -2130,10 +2187,14 @@ impl State {
     /// Elapsed seconds of `message`'s `index`-th attachment if it is currently
     /// playing (D81).
     pub fn playing_voice_note(&self, message: MessageRef, index: usize) -> Option<u32> {
+        self.playing_note(message, index).map(|p| p.elapsed_secs)
+    }
+
+    /// `message`'s `index`-th attachment, if it is the one playing (D183).
+    pub fn playing_note(&self, message: MessageRef, index: usize) -> Option<&PlayingVoiceNote> {
         self.playing
             .as_ref()
             .filter(|p| p.message == message && p.index == index)
-            .map(|p| p.elapsed_secs)
     }
 
     /// Schedule a message expiration sweep at or before `expires_at` (D165).
@@ -2180,10 +2241,7 @@ impl State {
             .as_ref()
             .and_then(|o| o.typing_sent)
             .map(|t| t.last_edit + TYPING_PAUSE);
-        let playing = self
-            .playing
-            .as_ref()
-            .map(|p| p.started_at + Duration::from_secs(u64::from(p.elapsed_secs) + 1));
+        let playing = self.playing.as_ref().and_then(PlayingVoiceNote::next_tick);
         typing
             .chain(draft)
             .chain(notice)

@@ -170,6 +170,23 @@ pub enum AppEvent {
         index: usize,
         error: Option<String>,
     },
+    /// Whether the player started for this voice note takes pause, seek and
+    /// speed (D183): mpv does, the other players don't.
+    PlaybackControls {
+        message: MessageRef,
+        index: usize,
+        available: bool,
+    },
+    /// Where the player really is (D183): the reducer extrapolates between
+    /// these, so one arrives about once a second and after every change.
+    PlaybackProgress {
+        message: MessageRef,
+        index: usize,
+        position_ms: u32,
+        duration_ms: Option<u32>,
+        paused: bool,
+        speed_pct: u16,
+    },
     /// Opening a link or attachment failed; the text is safe to show.
     OpenFailed(String),
     /// The platform can't do what an effect asked for (the web demo has no
@@ -219,6 +236,17 @@ pub enum UpdateEvent {
     },
     /// GitHub's answer to `Effect::CheckForUpdate`; the error is safe to log.
     Checked(Result<Release, String>),
+}
+
+/// What to do with the voice note that is playing (D183).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioControl {
+    /// Pause (`true`) or resume.
+    Pause(bool),
+    /// Jump to this position, in milliseconds.
+    SeekTo(u32),
+    /// Play at this speed, in percent (100 = normal).
+    Speed(u16),
 }
 
 /// Work the reducer asks for; run by the effects worker (`effects.rs`, store
@@ -326,9 +354,14 @@ pub enum Effect {
         index: usize,
         path: PathBuf,
         player: String,
+        /// How fast to play, in percent (100 = normal, D183).
+        speed_pct: u16,
     },
     /// Stop any currently playing voice note (D81).
     StopAudio,
+    /// Pause, seek or change the speed of the voice note that is playing
+    /// (D183). Players that can't are told by `AppEvent::PlaybackControls`.
+    ControlAudio(AudioControl),
     /// Copy a downloaded attachment into `~/Downloads/`, numbering collisions
     /// (D75). Answered with `AppEvent::SavedToDownloads`.
     SaveToDownloads {
