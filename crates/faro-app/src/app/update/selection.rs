@@ -1353,6 +1353,7 @@ fn retry(state: &mut State, target: MessageRef) -> Vec<Effect> {
                 size: att.size.unwrap_or(0),
                 width: att.width,
                 height: att.height,
+                voice_note: att.voice_note,
             })
         })
         .collect();

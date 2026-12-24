@@ -31,6 +31,7 @@ mod notify;
 pub(crate) mod palette;
 mod pictures;
 pub(crate) mod presence;
+pub(crate) mod recording;
 mod resize;
 pub(crate) mod selection;
 pub(crate) mod sending;
@@ -88,6 +89,7 @@ pub fn affects_view(event: &AppEvent) -> bool {
         | AppEvent::ClipboardCancelled
         | AppEvent::ClipboardDrained
         | AppEvent::PlaybackFinished { .. }
+        | AppEvent::Recording { .. }
         | AppEvent::Transcribed { .. }
         | AppEvent::PicturesListed(_)
         | AppEvent::PictureFetched { .. }
@@ -223,6 +225,7 @@ fn route(state: &mut State, event: AppEvent) -> Vec<Effect> {
         AppEvent::ClipboardStage(paste_stage) => sending::on_clipboard_stage(state, paste_stage),
         AppEvent::ClipboardCancelled => sending::on_clipboard_cancelled(state),
         AppEvent::ClipboardDrained => vec![],
+        AppEvent::Recording { id, event } => recording::on_event(state, id, event),
         AppEvent::PlaybackFinished {
             message,
             index,
@@ -351,6 +354,7 @@ pub(super) fn lock_screen(state: &mut State) -> Vec<Effect> {
     state.popup = None;
     state.env.repaint = true;
     let mut effects = presence::stop_typing(state);
+    effects.extend(recording::leave(state));
     if state.playing.take().is_some() {
         effects.push(Effect::StopAudio);
     }
@@ -394,8 +398,10 @@ fn on_terminal(state: &mut State, event: &Event) -> Vec<Effect> {
     }
     let mut effects = match event {
         Event::Key(key) => {
-            if state.palette.is_none()
-                && state.popup.is_none()
+            let overlay = state.palette.is_some() || state.popup.is_some();
+            if !overlay && let Some(effects) = recording::on_key(state, *key) {
+                effects
+            } else if !overlay
                 && state.focus == Focus::Input
                 && let Some(effects) = navigation::on_slash_key(state, *key)
                     .or_else(|| navigation::on_mention_key(state, *key))
@@ -420,6 +426,8 @@ fn on_terminal(state: &mut State, event: &Event) -> Vec<Effect> {
         Event::Mouse(mouse) if state.palette.is_some() => palette::on_mouse(state, *mouse),
         Event::Mouse(mouse) => navigation::on_mouse(state, *mouse),
         Event::Paste(text) if state.palette.is_some() => palette::paste(state, text),
+        // Nothing types into the box while a voice note is recorded (D184).
+        Event::Paste(_) if state.recording.is_some() => vec![],
         Event::Paste(text) => {
             state.popup = None;
             navigation::paste(state, text)
@@ -635,6 +643,7 @@ fn on_drawn(state: &mut State, geometry: Geometry) -> Vec<Effect> {
 fn quit(state: &mut State) -> Vec<Effect> {
     state.quit = true;
     let mut effects = presence::stop_typing(state);
+    effects.extend(recording::leave(state));
     if state.playing.take().is_some() {
         effects.push(Effect::StopAudio);
     }
@@ -682,6 +691,7 @@ pub fn open_conversation(state: &mut State, id: ConversationId) -> Vec<Effect> {
         state.focus = Focus::Input;
     }
     let mut effects = presence::stop_typing(state);
+    effects.extend(recording::leave(state));
     if state.playing.take().is_some() {
         effects.push(Effect::StopAudio);
     }

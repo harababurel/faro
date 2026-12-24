@@ -193,6 +193,9 @@ fn stage_attachment(
         width: staged.width,
         height: staged.height,
         status: AttachmentStatus::Downloaded(dest),
+        voice_note: staged.voice.is_some(),
+        duration_secs: staged.voice.as_ref().map(|v| v.duration_secs),
+        waveform: staged.voice.as_ref().map(|v| v.waveform.clone()),
         ..AttachmentRef::remote(String::new(), staged.content_type.clone())
     };
     let out = OutgoingAttachment {
@@ -202,6 +205,7 @@ fn stage_attachment(
         size: staged.size,
         width: staged.width,
         height: staged.height,
+        voice_note: staged.voice.is_some(),
     };
     (vec![att], vec![out])
 }
@@ -257,6 +261,7 @@ pub fn forward(
             size: src.size.unwrap_or(0),
             width: src.width,
             height: src.height,
+            voice_note: src.voice_note,
         });
     }
     let body = MessageBody::new(text);

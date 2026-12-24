@@ -99,6 +99,39 @@ pub struct StagedAttachment {
     pub size: u64,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    /// Set for a voice note recorded in faro (D184): it is sent as one.
+    pub voice: Option<StagedVoice>,
+}
+
+/// What a recorded voice note adds to the file staged for sending (D184).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StagedVoice {
+    pub duration_secs: u32,
+    /// 16 bars of loudness, `0..=7`, as received voice notes carry (D80).
+    pub waveform: Vec<u8>,
+}
+
+/// A voice note being recorded in the open conversation (D184).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Recording {
+    /// Tells this recording's reports from an earlier one's.
+    pub id: u64,
+    pub conversation: ConversationId,
+    pub phase: RecordingPhase,
+    /// How much has been recorded, in milliseconds.
+    pub elapsed_ms: u32,
+    /// The latest loudness bars (`0..=7`), newest last, for the live meter.
+    pub levels: Vec<u8>,
+}
+
+/// Where a recording is (D184).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordingPhase {
+    /// Waiting for the first audio.
+    Starting,
+    Recording,
+    /// Stopped; encoding and saving.
+    Saving,
 }
 
 /// A voice note currently playing in an external audio player (D81).
@@ -232,6 +265,10 @@ pub struct State {
     pub transcriber: Option<(String, bool)>,
     /// Voice note currently playing in an external audio player (D81).
     pub playing: Option<PlayingVoiceNote>,
+    /// The voice note being recorded (D184).
+    pub recording: Option<Recording>,
+    /// How many recordings were started (the next one's `Recording::id`).
+    pub recordings: u64,
     /// When the terminal bell last rang (`BELL_INTERVAL`, D49).
     pub last_bell: Option<Instant>,
     /// Ctrl+C was pressed once; a second press quits.
@@ -1249,6 +1286,8 @@ impl State {
             transcriber: None,
             transcribing: HashSet::new(),
             playing: None,
+            recording: None,
+            recordings: 0,
             last_bell: None,
             quit_armed: bool::default(),
             quit: false,

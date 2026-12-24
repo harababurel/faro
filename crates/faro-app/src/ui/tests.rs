@@ -1483,6 +1483,7 @@ fn staged_attachment_bar_renders_above_the_input() {
         size: 2048,
         width: None,
         height: None,
+        voice: None,
     });
     let text = snapshot(&draw(&state, 100, 24));
     assert!(text.contains("📎 report.pdf · 2.0 KB"), "{text}");
@@ -1504,6 +1505,7 @@ fn staged_image_bar_shows_dimensions_and_the_view_key() {
         size: 285_083,
         width: Some(600),
         height: Some(313),
+        voice: None,
     });
     let text = snapshot(&draw(&state, 100, 24));
     assert!(text.contains("📎 clipboard-"), "{text}");
@@ -2775,4 +2777,70 @@ fn link_previews_render_collapsed_card_in_irc_and_bubbles() {
         bubbles.contains("▎ faro.chat · Faro Documentation — Terminal Signal client"),
         "Bubbles layout should render collapsed link preview card:\n{bubbles}"
     );
+}
+
+/// D184: the input box turns into a recording bar with the time, a live
+/// meter and the keys, and the recorded voice note waits staged.
+#[test]
+fn the_recording_bar_and_the_staged_voice_note() {
+    use crate::app::event::RecordingEvent;
+    use crate::app::state::{StagedAttachment, StagedVoice};
+    use std::path::PathBuf;
+
+    let mut state = loaded_state();
+    let key = |c| {
+        crate::app::event::AppEvent::Terminal(crate::app::term_event::Event::Key(
+            crate::app::term_event::KeyEvent::new(
+                crate::app::term_event::KeyCode::Char(c),
+                crate::app::term_event::KeyModifiers::CONTROL,
+            ),
+        ))
+    };
+    update(&mut state, key('r'));
+    let text = snapshot(&draw(&state, 100, 24));
+    assert!(text.contains("starting the microphone"), "{text}");
+    update(
+        &mut state,
+        AppEvent::Recording {
+            id: 1,
+            event: RecordingEvent::Started,
+        },
+    );
+    update(
+        &mut state,
+        AppEvent::Recording {
+            id: 1,
+            event: RecordingEvent::Levels {
+                elapsed_ms: 7_300,
+                levels: vec![1, 3, 5, 7, 5, 3],
+            },
+        },
+    );
+    let text = snapshot(&draw(&state, 100, 24));
+    assert!(text.contains("● 0:07"), "{text}");
+    assert!(text.contains("▂▄▆█▆▄"), "{text}");
+    assert!(text.contains("enter stop · esc discard"), "{text}");
+    // A narrow pane keeps the time and drops what doesn't fit.
+    let narrow = snapshot(&draw(&state, 60, 24));
+    assert!(narrow.contains("● 0:07"), "{narrow}");
+    assert_drawable(&state, 60, 24);
+    assert_drawable(&compatible(state), 100, 24);
+
+    let mut state = loaded_state();
+    state.open.as_mut().unwrap().staged_attachment = Some(StagedAttachment {
+        path: PathBuf::from("/data/attachments/recording-20261224-101500.m4a"),
+        name: "voice-20261224-101500.m4a".into(),
+        content_type: "audio/aac".into(),
+        size: 21_000,
+        width: None,
+        height: None,
+        voice: Some(StagedVoice {
+            duration_secs: 7,
+            waveform: vec![1, 3, 5, 7, 5, 3, 1, 0, 2, 4, 6, 7, 5, 3, 2, 1],
+        }),
+    });
+    let text = snapshot(&draw(&state, 100, 24));
+    assert!(text.contains("🎤 voice note 0:07 "), "{text}");
+    assert!(text.contains("esc remove"), "{text}");
+    assert_drawable(&compatible(state), 100, 24);
 }

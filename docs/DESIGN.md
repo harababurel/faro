@@ -409,6 +409,11 @@ Keys in the message pane: `d` download, `v` view (for an image, else open locall
 - Pressing `x` (or `v` when the attachment is a voice note) plays or stops the selected voice note through an external player (`[voice] player = "auto"`: `afplay` on macOS; `mpv --no-video --really-quiet`, `ffplay -nodisp -autoexit -loglevel quiet`, `pw-play`, `paplay`, `aplay -q` on Linux/Unix, or a custom command). At most one player child runs at a time; a 1 s timer (`AppEvent::PlaybackTick`) advances progress until the child exits (`AppEvent::PlaybackFinished`).
 - **Over SSH or mosh (`State::env.over_ssh || State::env.mosh`):** sound would play on the remote host, so `Play` refuses with a notice pointing to `s` (*Save to Downloads*) and *Copy path* (OSC 52), and the message menu omits *Play*.
 
+**Recording (D184).**
+- `Ctrl+R` in the input or the palette starts a recording in the open chat. The input box becomes `● 0:07 ▂▄▆█▆▄  enter stop · esc discard` (24-bar live meter); `Enter` or `Ctrl+R` stops, `Esc` discards, other plain keys are ignored. 15 minutes at most.
+- A stopped recording is staged like any attachment (`🎤 voice note 0:07 ▁▃▅▇▅▃… · 21 KB  esc remove`) and sent on `Enter` with the voice-note flag, so Signal's apps show the waveform. Switching chats, locking and quitting cancel an unfinished recording.
+- Capture is `ffmpeg` writing 16 kHz mono s16le PCM to stdout (PulseAudio/PipeWire, then ALSA, on Linux; AVFoundation on macOS). The audio is held in memory and encoded to AAC (`.m4a`) with `ffmpeg` on stop. Refused over SSH or mosh (the remote microphone isn't yours) and in the web demo.
+
 **Opt-in Whisper transcription (D82, settings reworked in D145).**
 - Controlled by `[voice] transcribe = "off" | "local" | "remote"` (default `"off"`). `t` in the message pane (or *Transcribe* in the message menu or palette) transcribes the selected voice note, whatever its length. With `[voice] auto_transcribe = true` (default `false`, D145), downloaded voice notes in the open conversation up to `transcribe_max_secs` (default 300) are transcribed without asking.
 - **Settings in the palette (D145):** `Ctrl+P` › `:` › *Voice notes* lists *Transcription*, *Auto-transcribe*, *Auto-transcribe notes up to*, *Model*, *Command*, *Endpoint*, *Remote model* and *Language*. Rows that do nothing with the current mode are dimmed and skipped, with the reason on the right (`transcription is off`, `local only`, `remote only`, `when transcribing automatically`), as bubble settings are under the IRC layout (D99). Text settings offer presets with a short description each, plus *Custom…* (`Level::SettingText`), where the query is the value and `Enter` saves it.
@@ -573,7 +578,7 @@ Task-level breakdown and progress tracking: [PLAN.md](PLAN.md).
 - **Full-text search & jump to unread (M12, done, D83):** `/` in chat, `Ctrl+F` across all chats (matching message text and voice-note transcripts), `u` jump to unread marker
 - **Density, timestamps & shared links/media (M12, done, D83):** `[messages] density` (`comfortable`/`compact`) and `timestamps` (`absolute`/`relative`/`off`) with live preview; recent links & downloaded files in the `Alt+I` info panel and palette (`Links & files in this chat…`)
 - **Attachments and inline images (M9, done, D75–D79):** receive, open or save (SSH-aware), send; thumbnails in the message pane via kitty graphics / sixel / iTerm2 / half-block fallback (`ratatui-image`), with tmux passthrough
-- **Voice notes (M10, done, D80–D82):** playback through an external player; opt-in transcription of incoming voice notes with a local Whisper model or a remote OpenAI-compatible endpoint (consent required for remote)
+- **Voice notes (M10, done, D80–D82, D184):** recording (`Ctrl+R`) and playback through external programs; opt-in transcription of incoming voice notes with a local Whisper model or a remote OpenAI-compatible endpoint (consent required for remote)
 - **Emoji picker & shortcodes (M12, done, D83):** inline `:shortcode:` autocomplete in input and searchable reaction picker (`r`); emoji width fallback (M4.5, done, D47/D55). **Since D103:** every emoji up to Emoji 16.0 (1,906, no skin-tone variants) with CLDR's English keywords, generated into `ui/shortcodes/table.rs` by `tools/emoji/gen_table.py`; each emoji's code is its CLDR name in `_`-joined ASCII; the everyday aliases (`:thumbsup:`, `:+1:`) stay and rank first. **Since D104:** the reaction picker's quick row shows your recent reactions first (kept in `app_state` `ui.recent_reactions`), hints `/ search`, and its search lists up to 50 matches, 10 at a time, scrolling with a counter.
 - Release binaries, Homebrew tap, AUR, `.deb`, Nix flake
 
@@ -583,7 +588,7 @@ Task-level breakdown and progress tracking: [PLAN.md](PLAN.md).
 - signal-cli JSON-RPC backend (D6)
 - Encryption at rest (§12)
 - Logo in an about screen (the animated lighthouse already fills the empty message pane, D61)
-- Recording and sending voice notes
+- Recording and sending voice notes (done, D184)
 
 ## 15. Testing strategy
 

@@ -1582,6 +1582,7 @@ fn staging_sending_and_pasting_attachments() {
         size: 16_384,
         width: Some(800),
         height: Some(600),
+        voice: None,
     };
     update(&mut state, AppEvent::FileStaged(Ok(staged.clone())));
     assert_eq!(
@@ -1662,6 +1663,7 @@ fn staging_sending_and_pasting_attachments() {
                     size: 16_384,
                     width: Some(800),
                     height: Some(600),
+                    voice_note: false,
                 }]
     )));
 }
@@ -3869,6 +3871,7 @@ mod palette;
 mod people;
 mod pictures;
 mod presence;
+mod recording;
 mod resize;
 mod settings;
 mod terminal;

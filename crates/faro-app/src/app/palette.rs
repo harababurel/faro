@@ -2634,19 +2634,7 @@ fn open_conversation_commands(state: &State) -> Vec<Item> {
             .hint(&[Action::Curate(curate)], Focus::Conversations);
         command(PaletteCommand::Conversation(action), title, hint)
     };
-    let mut items = vec![
-        Item::new(ItemKind::Level(Level::AttachFile), "Send a file…"),
-        command(
-            PaletteCommand::Action(Action::PasteImage),
-            "Paste an image from the clipboard",
-            state.keymap.hint(&[Action::PasteImage], Focus::Input),
-        ),
-        Item::new(
-            ItemKind::Level(Level::ChatLinks),
-            "Links & files in this chat…",
-        ),
-        command(PaletteCommand::MediaGallery, "Media gallery", None),
-    ];
+    let mut items = attachment_commands(state);
     request_and_block_commands(state, current, &mut items);
     if state.open.as_ref().and_then(|o| o.unread_marker).is_some() {
         items.push(command(
@@ -2724,6 +2712,28 @@ fn open_conversation_commands(state: &State) -> Vec<Item> {
         item.path = Some(name.clone());
     }
     items
+}
+
+/// What can be sent to, or found in, the open conversation.
+fn attachment_commands(state: &State) -> Vec<Item> {
+    vec![
+        Item::new(ItemKind::Level(Level::AttachFile), "Send a file…"),
+        command(
+            PaletteCommand::Action(Action::PasteImage),
+            "Paste an image from the clipboard",
+            state.keymap.hint(&[Action::PasteImage], Focus::Input),
+        ),
+        command(
+            PaletteCommand::Action(Action::RecordVoiceNote),
+            "Record a voice note",
+            state.keymap.hint(&[Action::RecordVoiceNote], Focus::Input),
+        ),
+        Item::new(
+            ItemKind::Level(Level::ChatLinks),
+            "Links & files in this chat…",
+        ),
+        command(PaletteCommand::MediaGallery, "Media gallery", None),
+    ]
 }
 
 fn has_safety_number_command(state: &State, id: ConversationId) -> bool {

@@ -204,6 +204,7 @@ const fn allow_effect_in_linear(effect: &Effect) -> bool {
         | Effect::ReadClipboardImage { .. }
         | Effect::CancelClipboardPaste
         | Effect::DiscardStagedImage(_)
+        | Effect::Record(_)
         | Effect::Bell
         | Effect::DesktopNotify { .. }
         | Effect::Copy(_)

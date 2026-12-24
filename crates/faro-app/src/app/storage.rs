@@ -176,6 +176,7 @@ async fn run(store: &Store, effect: Effect) -> Result<Option<AppEvent>, StoreErr
         | Effect::ReadClipboardImage { .. }
         | Effect::CancelClipboardPaste
         | Effect::DiscardStagedImage(_)
+        | Effect::Record(_)
         | Effect::Bell
         | Effect::DesktopNotify { .. }
         | Effect::ReleaseFocus
@@ -270,6 +271,7 @@ async fn write(store: &Store, effect: Effect) -> Result<(), StoreError> {
         | Effect::ReadClipboardImage { .. }
         | Effect::CancelClipboardPaste
         | Effect::DiscardStagedImage(_)
+        | Effect::Record(_)
         | Effect::Bell
         | Effect::DesktopNotify { .. }
         | Effect::ReleaseFocus

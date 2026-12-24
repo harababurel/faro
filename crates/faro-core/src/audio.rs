@@ -205,6 +205,32 @@ pub fn pcm_s16le_info(bytes: &[u8], sample_rate: u32) -> Option<AudioInfo> {
     })
 }
 
+/// How loud a stretch of raw mono 16-bit little-endian PCM is, as a bar of
+/// the live meter (`0..=7`, D184): 0 up to −50 dBFS (a quiet room), 7 from
+/// −6 dBFS (close, loud speech).
+pub fn level_s16le(bytes: &[u8]) -> u8 {
+    let (sum, count) = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| f64::from(i16::from_le_bytes(*pair)) / 32_768.0)
+        .fold((0.0_f64, 0_u32), |(sum, count), s| {
+            (sum + s * s, count.saturating_add(1))
+        });
+    if count == 0 || sum <= 0.0 {
+        return 0;
+    }
+    let db = 10.0 * (sum / f64::from(count)).log10();
+    let level = ((db + 50.0) / 44.0 * 7.0).clamp(0.0, 7.0).round();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "level is clamped to 0.0..=7.0"
+    )]
+    let bar = level as u8;
+    bar
+}
+
 fn frames_duration_secs(total_frames: usize, sample_rate: u32) -> Option<u32> {
     let sr = u64::from(sample_rate);
     if sr == 0 {
@@ -422,5 +448,31 @@ mod tests {
             "Incorrect API key provided"
         );
         assert!(parse_whisper_json(br#"{"text":"   "}"#).is_err());
+    }
+    fn tone(amplitude: f64, samples: usize) -> Vec<u8> {
+        (0..samples)
+            .flat_map(|i| {
+                let phase = f64::from(u32::try_from(i).unwrap_or(0)) * 0.3;
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "the amplitude keeps it inside i16"
+                )]
+                let sample = (phase.sin() * amplitude * 32_767.0) as i16;
+                sample.to_le_bytes()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_live_meter_follows_how_loud_it_is() {
+        assert_eq!(level_s16le(&[]), 0);
+        assert_eq!(level_s16le(&[0; 3200]), 0);
+        // About −43 dBFS: a quiet room.
+        assert_eq!(level_s16le(&tone(0.01, 1600)), 1);
+        // About −26 dBFS: ordinary speech from a bit away.
+        assert!((3..=4).contains(&level_s16le(&tone(0.07, 1600))));
+        // Full scale.
+        assert_eq!(level_s16le(&tone(1.0, 1600)), 7);
+        assert!(level_s16le(&tone(0.1, 1600)) < level_s16le(&tone(0.5, 1600)));
     }
 }

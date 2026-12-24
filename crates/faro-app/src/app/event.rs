@@ -129,6 +129,12 @@ pub enum AppEvent {
         program: String,
         found: bool,
     },
+    /// The voice note recorder (D184): `id` is the recording it speaks of, so
+    /// what arrives after it was dropped is ignored.
+    Recording {
+        id: u64,
+        event: RecordingEvent,
+    },
     /// Directory entries read for the palette's file picker (`Level::AttachFile`, D77).
     FilesListed {
         query: String,
@@ -219,6 +225,31 @@ pub enum UpdateEvent {
     },
     /// GitHub's answer to `Effect::CheckForUpdate`; the error is safe to log.
     Checked(Result<Release, String>),
+}
+
+/// What the voice note recorder is told to do (D184).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RecordControl {
+    /// Start recording as recording `id`.
+    Start { id: u64 },
+    /// Stop, encode and answer with the file to stage.
+    Stop,
+    /// Stop and throw the recording away.
+    Cancel,
+}
+
+/// What the voice note recorder reports (D184).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RecordingEvent {
+    /// The microphone is on: audio is coming in.
+    Started,
+    /// Loudness of what came in since the last report, `0..=7` per 100 ms,
+    /// and how much has been recorded.
+    Levels { elapsed_ms: u32, levels: Vec<u8> },
+    /// Stopped and saved: the file to stage, or why there is none.
+    Finished(Result<super::state::StagedAttachment, String>),
+    /// It can't record, or stopped doing so.
+    Failed(String),
 }
 
 /// Work the reducer asks for; run by the effects worker (`effects.rs`, store
@@ -345,6 +376,9 @@ pub enum Effect {
     /// Look for a program on `PATH` (the local transcription command, D145).
     /// Answered with `AppEvent::CommandChecked`.
     CheckCommand(String),
+    /// Start, pause, stop or drop the voice note being recorded (D184).
+    /// Answered with `AppEvent::Recording`.
+    Record(RecordControl),
     /// Inspect and stage a local file to send in the open conversation (D77).
     /// Answered with `AppEvent::FileStaged`.
     StageFile(PathBuf),

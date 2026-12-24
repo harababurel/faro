@@ -233,6 +233,9 @@ pub struct OutgoingAttachment {
     pub size: u64,
     pub width: Option<u32>,
     pub height: Option<u32>,
+    /// Sent as a voice note, so Signal's apps show it with a waveform and a
+    /// play button (D184).
+    pub voice_note: bool,
 }
 
 /// A change to this account's reaction to a message.

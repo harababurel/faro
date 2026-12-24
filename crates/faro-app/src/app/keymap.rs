@@ -91,6 +91,9 @@ pub enum Action {
     PasteImage,
     /// `Ctrl+O`: show the staged image before sending it (D91).
     ViewStagedImage,
+    /// `Ctrl+R` in the message box: start recording a voice note, or stop and
+    /// attach it (D184).
+    RecordVoiceNote,
     Palette(PaletteKey),
 }
 

@@ -595,15 +595,17 @@ fn write_request(request: &str, in_tmux: bool) -> Result<(), ClipboardError> {
         .map_err(|error| ClipboardError::Failed(error.to_string()))
 }
 
-/// Whether `path` is a pasted clipboard image waiting in `attachments/`
-/// (faro's own file, D91): removed once sending has copied it, and at the
-/// next start (D93).
+/// Whether `path` is a pasted clipboard image or a recorded voice note
+/// waiting in `attachments/` (faro's own file, D91, D184): removed once
+/// sending has copied it, and at the next start (D93).
 pub fn is_pasted(path: &Path, attachments_dir: &Path) -> bool {
     path.parent() == Some(attachments_dir)
         && path
             .file_name()
             .and_then(|name| name.to_str())
-            .is_some_and(|name| name.starts_with(PASTED_PREFIX))
+            .is_some_and(|name| {
+                name.starts_with(PASTED_PREFIX) || name.starts_with(super::recorder::PREFIX)
+            })
 }
 
 /// At startup nothing is staged, so pasted images still in `attachments/`
@@ -714,6 +716,7 @@ fn save(dir: &Path, mime: &str, data: &[u8]) -> Result<StagedAttachment, String>
         size: u64::try_from(data.len()).unwrap_or(u64::MAX),
         width,
         height,
+        voice: None,
     })
 }
 

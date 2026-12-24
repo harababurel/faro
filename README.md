@@ -22,7 +22,7 @@ Website and live demo (no install): **https://getfaro.dev**
 - **Everything is one keystroke away.** `Ctrl+P` opens one palette for chats, settings, themes, commands and search, and shows the key for each.
 - **Made for SSH and tmux.** Copying works over SSH (OSC 52), the unread count shows in the tmux title, read receipts know whether you're looking, and emoji line up even through mosh.
 - **The chat features you expect.** Replies, reactions, edits, deletes, forwards, mentions, search across all chats, delivery and read receipts, typing indicators, bell and desktop notifications.
-- **Pictures and voice notes.** Inline images (kitty, sixel, iTerm2 or half-blocks), voice notes with waveforms and playback, and optional Whisper transcription (local, or remote only after you agree).
+- **Pictures and voice notes.** Inline images (kitty, sixel, iTerm2 or half-blocks), voice notes with waveforms, playback and recording (`Ctrl+R`), and optional Whisper transcription (local, or remote only after you agree).
 - **Looks the part.** Bubbles or IRC layout, 37 themes with live preview (plus your own), and a commented config file that reloads as you edit it.
 
 ## Install
@@ -111,6 +111,7 @@ Press **`F1`** for every key, or search them in the palette. Every key can be re
 | `Alt+N` | Do not disturb (the footer says `bell off`) |
 | `Alt+L` | Lock screen (masks chats and pauses read receipts until unlocked) |
 | `Ctrl+V` / `Ctrl+O` | Paste an image from the clipboard / show the staged image |
+| `Ctrl+R` | Record a voice note (`Enter` stop, `Esc` discard; sent when you press `Enter` again; needs a local microphone and `ffmpeg`, so not over SSH or mosh) |
 | `Ctrl+L` | Redraw the screen |
 | `Esc` | Back, dismiss; then close the open chat (nothing is marked read while no chat is open) |
 | `Ctrl+Q` (or `Ctrl+C` twice) | Quit |

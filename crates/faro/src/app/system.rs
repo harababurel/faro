@@ -497,6 +497,7 @@ fn stage_file_blocking(path: PathBuf) -> Result<StagedAttachment, String> {
         size,
         width,
         height,
+        voice: None,
     })
 }
 
