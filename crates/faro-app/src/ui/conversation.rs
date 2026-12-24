@@ -552,6 +552,41 @@ fn input_block(
     block
 }
 
+/// The "Replying to …" bar above the input.
+fn reply_bar(
+    frame: &mut Frame<'_>,
+    inner: &mut Rect,
+    state: &State,
+    quote: &faro_core::domain::Quote,
+    view: &View<'_>,
+) {
+    let theme = view.theme;
+    let who = sanitize(&state.person_name(quote.target.sender)).into_owned();
+    let preview = quote.preview.as_ref().map_or_else(
+        || "…".to_owned(),
+        |p| one_line(&faro_core::domain::mask_spoilers(p)),
+    );
+    let text = format!("↳ Replying to {who}: {preview}");
+    let hint = "  esc cancel";
+    let room = usize::from(inner.width).saturating_sub(hint.width());
+    let line = Line::from(vec![
+        Span::styled(
+            truncate(&text, room).into_owned(),
+            theme.muted().add_modifier(Modifier::ITALIC),
+        ),
+        Span::styled(hint, theme.muted()),
+    ]);
+    frame.render_widget(
+        Paragraph::new(line),
+        Rect {
+            height: 1,
+            ..*inner
+        },
+    );
+    inner.y += 1;
+    inner.height = inner.height.saturating_sub(1);
+}
+
 fn render_input(
     frame: &mut Frame<'_>,
     area: Rect,
@@ -607,24 +642,7 @@ fn render_input(
     }
 
     if let Some(quote) = &open.reply_to {
-        let who = sanitize(&state.person_name(quote.target.sender)).into_owned();
-        let preview = quote.preview.as_ref().map_or_else(
-            || "…".to_owned(),
-            |p| one_line(&faro_core::domain::mask_spoilers(p)),
-        );
-        let text = format!("↳ Replying to {who}: {preview}");
-        let hint = "  esc cancel";
-        let room = usize::from(inner.width).saturating_sub(hint.width());
-        let line = Line::from(vec![
-            Span::styled(
-                truncate(&text, room).into_owned(),
-                theme.muted().add_modifier(Modifier::ITALIC),
-            ),
-            Span::styled(hint, theme.muted()),
-        ]);
-        frame.render_widget(Paragraph::new(line), Rect { height: 1, ..inner });
-        inner.y += 1;
-        inner.height = inner.height.saturating_sub(1);
+        reply_bar(frame, &mut inner, state, quote, view);
     }
 
     if let Some(phase) = state.pasting_in(open.id) {

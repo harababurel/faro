@@ -64,12 +64,14 @@ impl Router {
                 Effect::Backend(command) => self.commands.send(command).is_ok(),
                 Effect::CheckTerminal => self.answer(AppEvent::TerminalChecked(BROWSER)),
                 // Settings last for the visit (D-c): the state already has them.
-                // The demo never checks for updates (D148).
+                // The demo never checks for updates (D148), and has nothing
+                // to stop or cancel when it can't record (D184).
                 Effect::SaveSetting(_)
                 | Effect::DesktopNotify { .. }
                 | Effect::CheckForUpdate
                 | Effect::CancelClipboardPaste
-                | Effect::DiscardStagedImage(_) => true,
+                | Effect::DiscardStagedImage(_)
+                | Effect::Record(RecordControl::Stop | RecordControl::Cancel) => true,
                 // No microphone in the demo.
                 Effect::Record(RecordControl::Start { id, .. }) => {
                     self.answer(AppEvent::Recording {
@@ -79,7 +81,6 @@ impl Router {
                         ),
                     })
                 }
-                Effect::Record(RecordControl::Stop | RecordControl::Cancel) => true,
                 // No pictures folder: each visit fetches them into memory (D162).
                 Effect::ListPictures => self.answer(AppEvent::PicturesListed(Vec::new())),
                 Effect::StopAudio => {
