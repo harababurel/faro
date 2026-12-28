@@ -1018,6 +1018,16 @@ pub fn read_receipt(sent_at: Vec<u64>) -> ReceiptMessage {
     }
 }
 
+/// A delivery receipt: "this message reached my device" (the first of the two
+/// ticks the sender sees). Signal sends these for every message, whatever the
+/// read-receipt setting says (D182).
+pub fn delivery_receipt(sent_at: Vec<u64>) -> ReceiptMessage {
+    ReceiptMessage {
+        r#type: Some(receipt_message::Type::Delivery.into()),
+        timestamp: sent_at,
+    }
+}
+
 /// Per-sender read receipts to send for `messages` (empty when `receipts` is
 /// off, D180). Our own messages never get a receipt; senders keep their
 /// first-seen order.
@@ -1029,6 +1039,26 @@ pub fn read_receipts(
     if !receipts {
         return Vec::new();
     }
+    by_sender(messages, me)
+        .into_iter()
+        .map(|(sender, sent_at)| (sender, read_receipt(sent_at)))
+        .collect()
+}
+
+/// Per-sender delivery receipts for `messages` that just arrived (D182): one
+/// batched receipt per sender, never for our own messages.
+pub fn delivery_receipts(
+    messages: &[MessageRef],
+    me: ServiceId,
+) -> Vec<(ServiceId, ReceiptMessage)> {
+    by_sender(messages, me)
+        .into_iter()
+        .map(|(sender, sent_at)| (sender, delivery_receipt(sent_at)))
+        .collect()
+}
+
+/// `messages` grouped by sender (first-seen order), without our own.
+fn by_sender(messages: &[MessageRef], me: ServiceId) -> Vec<(ServiceId, Vec<u64>)> {
     let mut by_sender: Vec<(ServiceId, Vec<u64>)> = Vec::new();
     let mut index: HashMap<ServiceId, usize> = HashMap::new();
     for message in messages {
@@ -1047,9 +1077,6 @@ pub fn read_receipts(
         }
     }
     by_sender
-        .into_iter()
-        .map(|(sender, sent_at)| (sender, read_receipt(sent_at)))
-        .collect()
 }
 
 /// Tell this account's other devices (the phone) which messages were read

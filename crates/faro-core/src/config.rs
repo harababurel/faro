@@ -386,8 +386,10 @@ pub struct Messages {
     pub match_widths: bool,
     pub density: MessageDensity,
     pub timestamps: TimestampFormat,
-    /// Tell senders when their messages have been read (D42). Off: only
-    /// our own devices learn it, so their unread counts still clear.
+    /// Read receipts, both ways, as in Signal (D42, D182). Off: senders aren't
+    /// told when we read, we don't see when they read ours, and only our own
+    /// devices learn it, so their unread counts still clear. Delivery ticks
+    /// (✓✓) are not part of this and always work.
     pub read_receipts: bool,
 }
 
@@ -838,8 +840,9 @@ pub static SETTINGS: &[Setting] = &[
     },
     Setting {
         path: key::READ_RECEIPTS,
-        help: "Send read receipts: senders see when you've read their messages. Off: they don't, \
-               and your other devices still mark the messages read.",
+        help: "Read receipts, both ways, as in Signal: senders see when you've read their \
+               messages and you see when they've read yours. Off: neither, and your other \
+               devices still mark the messages read. Delivery ticks always work.",
         get: |c| ConfigValue::Bool(c.messages.read_receipts),
         set: |c, v| {
             c.messages.read_receipts = boolean(v)?;

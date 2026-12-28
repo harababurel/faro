@@ -358,6 +358,7 @@ async fn command_task(
             | Command::Edit { .. }
             | Command::DeleteForEveryone { .. }
             | Command::MarkRead { .. }
+            | Command::MarkDelivered { .. }
             | Command::Typing { .. }
             | Command::SetVerification { .. }
             | Command::SetDisappearingTimer { .. }

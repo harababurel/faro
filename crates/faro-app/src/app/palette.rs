@@ -203,7 +203,7 @@ pub enum Setting {
     MatchWidths,
     Density,
     Timestamps,
-    /// `[messages] read_receipts` (D180).
+    /// `[messages] read_receipts` (D180, D182).
     ReadReceipts,
     ReduceMotion,
     Bell,

@@ -475,3 +475,132 @@ fn a_preview_follows_new_edited_and_deleted_messages_without_reading_them() {
     );
     assert_eq!(last_body(&state, alice()).as_deref(), Some("(deleted)"));
 }
+
+fn delivery_receipts(effects: &[Effect]) -> Vec<MessageRef> {
+    effects
+        .iter()
+        .filter_map(|e| {
+            if let Effect::Backend(Command::MarkDelivered { messages }) = e {
+                Some(messages.clone())
+            } else {
+                None
+            }
+        })
+        .flatten()
+        .collect()
+}
+
+#[test]
+fn every_new_incoming_message_gets_a_delivery_receipt_whatever_the_read_setting() {
+    for read_receipts in [true, false] {
+        let mut state = loaded_state();
+        state.config.messages.read_receipts = read_receipts;
+        // Unfocused, so it isn't read: the delivery receipt doesn't wait for that.
+        focus(&mut state, false);
+        let incoming = text(climbing(), BOB, fixtures::NOW_MS + 1, "you there?");
+        let effects = update(
+            &mut state,
+            AppEvent::Backend(BackendEvent::Message(incoming.clone())),
+        );
+        assert_eq!(
+            delivery_receipts(&effects),
+            vec![incoming.reference()],
+            "read_receipts = {read_receipts}"
+        );
+        assert_eq!(receipts(&effects), vec![], "not read yet");
+    }
+}
+
+#[test]
+fn our_own_messages_and_blocked_people_get_no_delivery_receipt() {
+    let mut state = loaded_state();
+    let mut mine = text(climbing(), ME, fixtures::NOW_MS + 1, "from my phone");
+    mine.direction = Direction::Outgoing(faro_core::domain::DeliveryStatus::Sent);
+    let effects = update(&mut state, AppEvent::Backend(BackendEvent::Message(mine)));
+    assert_eq!(delivery_receipts(&effects), vec![]);
+
+    state
+        .conversations
+        .iter_mut()
+        .find(|c| c.id == alice())
+        .unwrap()
+        .state
+        .blocked = true;
+    let from_blocked = text(alice(), ALICE, fixtures::NOW_MS + 2, "hello?");
+    let effects = update(
+        &mut state,
+        AppEvent::Backend(BackendEvent::Message(from_blocked)),
+    );
+    assert_eq!(delivery_receipts(&effects), vec![]);
+}
+
+#[test]
+fn a_message_request_still_gets_its_delivery_receipt() {
+    let mut state = loaded_state();
+    let stranger = ServiceId::Aci(uuid::Uuid::from_u128(0xABCD));
+    let incoming = text(
+        ConversationId::Direct(stranger),
+        stranger,
+        fixtures::NOW_MS + 1,
+        "do I know you?",
+    );
+    let effects = update(
+        &mut state,
+        AppEvent::Backend(BackendEvent::Message(incoming.clone())),
+    );
+    assert!(
+        state
+            .summary(ConversationId::Direct(stranger))
+            .unwrap()
+            .state
+            .request
+    );
+    assert_eq!(delivery_receipts(&effects), vec![incoming.reference()]);
+}
+
+fn read_by_bob(sent_at: Timestamp) -> BackendEvent {
+    BackendEvent::DeliveryUpdate {
+        message: MessageRef {
+            sender: ME,
+            sent_at,
+        },
+        status: faro_core::domain::DeliveryStatus::Read,
+        by: Some(BOB),
+        updated_at: Some(sent_at),
+    }
+}
+
+#[test]
+fn with_read_receipts_off_nobody_elses_show_either() {
+    let sent_at = Timestamp::from_millis(fixtures::NOW_MS + 1);
+    let persisted = |effects: &[Effect]| -> Vec<faro_core::domain::DeliveryStatus> {
+        effects
+            .iter()
+            .filter_map(|e| {
+                if let Effect::Persist(event) = e
+                    && let BackendEvent::DeliveryUpdate { status, .. } = &**event
+                {
+                    Some(*status)
+                } else {
+                    None
+                }
+            })
+            .collect()
+    };
+
+    let mut on = loaded_state();
+    let effects = update(&mut on, AppEvent::Backend(read_by_bob(sent_at)));
+    assert_eq!(
+        persisted(&effects),
+        vec![faro_core::domain::DeliveryStatus::Read]
+    );
+
+    // Off: Bob's "read" counts as "delivered", so the two grey ticks stay.
+    let mut off = loaded_state();
+    off.config.messages.read_receipts = false;
+    let effects = update(&mut off, AppEvent::Backend(read_by_bob(sent_at)));
+    assert_eq!(
+        persisted(&effects),
+        vec![faro_core::domain::DeliveryStatus::Delivered]
+    );
+}

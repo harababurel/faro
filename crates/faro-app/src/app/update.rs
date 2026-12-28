@@ -6,15 +6,15 @@ use crate::app::term_event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifier
 use faro_core::backend::BackendEvent;
 use faro_core::config::{BubbleStyle, InlineImages};
 use faro_core::domain::{
-    CallState, ConnectionState, ConversationId, Direction, Message, MessageBody, MessageRef,
-    ServiceId, SystemEvent, TypingState,
+    CallState, ConnectionState, ConversationId, DeliveryStatus, Direction, Message, MessageBody,
+    MessageRef, ServiceId, SystemEvent, TypingState,
 };
 use faro_core::store::{ConversationState, ConversationSummary, Profile};
 use std::time::Duration;
 
 use faro_core::rt::Instant;
 
-use super::event::{AppEvent, Effect};
+use super::event::{AppEvent, Command, Effect};
 use super::input::Input;
 use super::keymap;
 use super::state::Terminal;
@@ -1040,7 +1040,25 @@ fn last_unread(messages: &[Message], unread: u32) -> Vec<MessageRef> {
     refs
 }
 
+/// With read receipts off, nobody else's show either (D182, as in Signal): a
+/// recipient's "read" counts as "delivered" and the message keeps its two grey
+/// ticks. Our own `Sent`/`Failed` updates aren't touched.
+fn without_read_receipts(state: &State, mut event: BackendEvent) -> BackendEvent {
+    if !state.config.messages.read_receipts
+        && let BackendEvent::DeliveryUpdate {
+            status,
+            by: Some(_),
+            ..
+        } = &mut event
+        && *status == DeliveryStatus::Read
+    {
+        *status = DeliveryStatus::Delivered;
+    }
+    event
+}
+
 fn on_backend(state: &mut State, event: BackendEvent) -> Vec<Effect> {
+    let event = without_read_receipts(state, event);
     let mut effects = Vec::new();
     match &event {
         BackendEvent::Connection(connection) => {
@@ -1198,6 +1216,14 @@ fn on_message(state: &mut State, message: &Message, effects: &mut Vec<Effect>) {
     }
     if let Some(summary) = summary_entry(state, id) {
         update_summary_on_message(summary, message, new_request, seen, incoming, effects);
+    }
+    // The sender's first tick (D182): sent whatever the read-receipt setting
+    // says, and, as Signal does, to message requests too (it only tells them
+    // the message arrived); not to blocked people (D176).
+    if incoming && !is_blocked {
+        effects.push(Effect::Backend(Command::MarkDelivered {
+            messages: vec![message.reference()],
+        }));
     }
     if let Some(at) = message.expires_at() {
         state.note_expiry(at, wall_clock(), Instant::now());

@@ -440,6 +440,10 @@ pub enum Command {
         messages: Vec<MessageRef>,
         receipts: bool,
     },
+    /// Messages that just arrived (D182): a delivery receipt to each sender,
+    /// the first tick they see. Sent whatever `[messages] read_receipts` says.
+    /// No answer; failures are only logged.
+    MarkDelivered { messages: Vec<MessageRef> },
     /// Our typing indicator (D42). No answer; failures are only logged.
     Typing {
         conversation: ConversationId,

@@ -308,6 +308,7 @@ struct Kept {
     events: Vec<BackendEvent>,
     asked: std::cell::RefCell<Vec<ConversationId>>,
     marked_read: std::cell::RefCell<Vec<(Vec<MessageRef>, bool)>>,
+    marked_delivered: std::cell::RefCell<Vec<Vec<MessageRef>>>,
 }
 
 #[expect(
@@ -352,6 +353,10 @@ impl Backend for Kept {
             .push((messages.to_vec(), receipts));
         Ok(())
     }
+    async fn mark_delivered(&self, messages: &[MessageRef]) -> Result<()> {
+        self.marked_delivered.borrow_mut().push(messages.to_vec());
+        Ok(())
+    }
     async fn send_typing(&self, _: ConversationId, _: TypingState) -> Result<()> {
         Ok(())
     }
@@ -374,6 +379,7 @@ async fn stored_events_are_asked_and_filtered_like_live_ones() {
         ],
         asked: std::cell::RefCell::default(),
         marked_read: std::cell::RefCell::default(),
+        marked_delivered: std::cell::RefCell::default(),
     };
     let (_, events) = mpsc::channel(1);
     let (guarded, _events) = guard(kept, events, list());
@@ -404,6 +410,7 @@ async fn mark_read_filters_strangers_and_forwards_receipts_flag() {
         events: vec![],
         asked: std::cell::RefCell::default(),
         marked_read: std::cell::RefCell::default(),
+        marked_delivered: std::cell::RefCell::default(),
     };
     let (_, events) = mpsc::channel(1);
     let (guarded, _events) = guard(kept, events, list());
@@ -426,5 +433,39 @@ async fn mark_read_filters_strangers_and_forwards_receipts_flag() {
     assert_eq!(
         *guarded.inner.marked_read.borrow(),
         vec![(vec![allowed], false), (vec![allowed], true)]
+    );
+}
+
+#[tokio::test]
+async fn mark_delivered_goes_only_to_people_faro_knows() {
+    let kept = Kept {
+        events: vec![],
+        asked: std::cell::RefCell::default(),
+        marked_read: std::cell::RefCell::default(),
+        marked_delivered: std::cell::RefCell::default(),
+    };
+    let (_, events) = mpsc::channel(1);
+    let (guarded, _events) = guard(kept, events, list());
+    let allowed = MessageRef {
+        sender: person(ALLOWED),
+        sent_at: Timestamp::from_millis(10),
+    };
+    let stranger = MessageRef {
+        sender: person(STRANGER),
+        sent_at: Timestamp::from_millis(20),
+    };
+
+    // Only strangers: nothing reaches the inner backend, and it isn't an error.
+    assert_eq!(guarded.mark_delivered(&[stranger]).await, Ok(()));
+    assert_eq!(
+        *guarded.inner.marked_delivered.borrow(),
+        Vec::<Vec<MessageRef>>::new()
+    );
+
+    // A mixed batch loses the stranger.
+    assert_eq!(guarded.mark_delivered(&[allowed, stranger]).await, Ok(()));
+    assert_eq!(
+        *guarded.inner.marked_delivered.borrow(),
+        vec![vec![allowed]]
     );
 }
