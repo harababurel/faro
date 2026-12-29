@@ -231,6 +231,22 @@ const fn ver(major: u64, minor: u64, patch: u64) -> Version {
 /// palette (`Ctrl+P › Commands › Release notes`).
 pub const BUNDLED_RELEASES: &[BundledRelease] = &[
     BundledRelease {
+        version: ver(0, 2, 4),
+        date: "2026-12-29",
+        entries: &[
+            NoteEntry {
+                summary: "Detect unlinked devices (HTTP 401) & show WS error details",
+                detail: "faro link",
+                topic: ChangeTopic::General,
+            },
+            NoteEntry {
+                summary: "Safe staged re-linking in `faro link` (keeps local history)",
+                detail: "--relink",
+                topic: ChangeTopic::General,
+            },
+        ],
+    },
+    BundledRelease {
         version: ver(0, 2, 3),
         date: "2026-12-24",
         entries: &[NoteEntry {
