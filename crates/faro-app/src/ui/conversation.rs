@@ -15,7 +15,7 @@ use crate::app::input::Input;
 use crate::app::keymap::Action;
 use crate::app::state::{Focus, Geometry, OpenConversation, PastePhase, StagedAttachment, State};
 use faro_core::config::ActiveSkin;
-use faro_core::domain::MessageRef;
+use faro_core::domain::{ConnectionState, MessageRef};
 
 /// The input box grows with its text up to this many lines.
 const INPUT_MAX_LINES: usize = 6;
@@ -68,6 +68,7 @@ pub(super) fn render(
         messages_focused,
         view.logo_time,
     );
+    render_connection_strip(frame, &mut inner, state, view);
     if let Some(strip) = state.since_you_left {
         render_since_you_left(frame, &mut inner, strip, view);
     }
@@ -158,6 +159,38 @@ fn conversation_title_line(
             Style::new().fg(theme.primary).add_modifier(Modifier::BOLD),
         )),
     }
+}
+
+fn render_connection_strip(
+    frame: &mut Frame<'_>,
+    inner: &mut Rect,
+    state: &State,
+    view: &View<'_>,
+) {
+    let text = match state.connection {
+        ConnectionState::Unlinked => format!(" ✗ {}", state.full_relink_notice()),
+        ConnectionState::Deprecated => {
+            " ✗ faro is too old for Signal — please update faro".to_owned()
+        }
+        ConnectionState::Connecting
+        | ConnectionState::Connected
+        | ConnectionState::Disconnected => return,
+    };
+    if inner.height <= 2 || inner.width == 0 {
+        return;
+    }
+    let row = Rect {
+        height: 1,
+        ..*inner
+    };
+    inner.y += 1;
+    inner.height = inner.height.saturating_sub(1);
+    let theme = view.theme;
+    let bg = Style::new().bg(theme.background_element);
+    frame.buffer_mut().set_style(row, bg);
+    let body = truncate(&sanitize(&text), usize::from(row.width)).into_owned();
+    let style = bg.fg(theme.error).add_modifier(Modifier::BOLD);
+    frame.render_widget(Paragraph::new(Line::from(Span::styled(body, style))), row);
 }
 
 fn render_since_you_left(

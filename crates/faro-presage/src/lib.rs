@@ -46,7 +46,7 @@ pub enum Error {
     Private(std::io::Error),
     #[error("presage's database: {0}")]
     Database(#[from] sqlx::Error),
-    #[error(transparent)]
+    #[error("{}", backend::format_presage_error(.0))]
     Signal(Box<presage::Error<SqliteStoreError>>),
 }
 
@@ -59,6 +59,116 @@ impl From<presage::Error<SqliteStoreError>> for Error {
 /// presage's database file inside faro's data directory.
 pub fn store_file(data_dir: &Path) -> std::path::PathBuf {
     data_dir.join("presage.db")
+}
+
+/// Temporary sibling database inside `data_dir` used while staging a new link
+/// (same directory so `vault.json` encryption and atomic `rename` both apply).
+pub fn staging_store_file(data_dir: &Path) -> std::path::PathBuf {
+    data_dir.join(".presage.db.relink")
+}
+
+/// Result of checking whether an existing `presage.db` registration is still
+/// accepted by Signal's server.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LinkCheck {
+    /// Signal accepted our credentials.
+    Active,
+    /// Signal rejected our credentials (device was unlinked).
+    Unlinked,
+    /// Network or other non-auth failure while checking.
+    Offline(String),
+}
+
+/// Ask Signal whether `linked`'s credentials are still valid, within `timeout`.
+pub async fn check_link(linked: &Linked, timeout: std::time::Duration) -> LinkCheck {
+    match tokio::time::timeout(timeout, Box::pin(linked.whoami())).await {
+        Ok(Ok(_)) => LinkCheck::Active,
+        Ok(Err(error)) => match backend::backend_error(&error) {
+            faro_core::backend::BackendError::Unlinked => LinkCheck::Unlinked,
+            other @ (faro_core::backend::BackendError::Network(_)
+            | faro_core::backend::BackendError::Deprecated
+            | faro_core::backend::BackendError::RateLimited { .. }
+            | faro_core::backend::BackendError::Protocol(_)
+            | faro_core::backend::BackendError::Storage(_)
+            | faro_core::backend::BackendError::NotFound
+            | faro_core::backend::BackendError::Unsupported(_)
+            | faro_core::backend::BackendError::NotAllowed) => {
+                LinkCheck::Offline(other.to_string())
+            }
+        },
+        Err(_) => LinkCheck::Offline("timed out contacting Signal".to_owned()),
+    }
+}
+
+/// Best-effort unlink of `linked` from Signal's server (e.g. cleaning up an
+/// accidental wrong-account link or a replaced active link). Errors are logged
+/// and ignored.
+pub async fn unlink_self_best_effort(linked: &Linked) {
+    const TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+    match tokio::time::timeout(TIMEOUT, Box::pin(linked.unlink_self())).await {
+        Ok(Ok(())) => tracing::info!("unlinked previous device registration on Signal"),
+        Ok(Err(error)) => tracing::debug!(%error, "best-effort unlink_self failed"),
+        Err(_) => tracing::debug!("best-effort unlink_self timed out"),
+    }
+}
+
+/// Remove a SQLite database file along with any `-wal` and `-shm` sidecars.
+/// Missing files are ignored.
+pub async fn remove_store_files(file: &Path) {
+    for path in sqlite_family(file) {
+        if let Err(error) = tokio::fs::remove_file(&path).await
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::debug!(path = %path.display(), %error, "removing SQLite file failed");
+        }
+    }
+}
+
+/// Fold `staging`'s WAL into the main file, atomically rename `staging` over
+/// `target`, and remove any stale `-wal`/`-shm` sidecars. Every pool holding
+/// `staging` or `target` must already be closed before calling this.
+pub async fn swap_store_files(staging: &Path, target: &Path) -> Result<(), Error> {
+    checkpoint_truncate(staging).await?;
+    tokio::fs::rename(staging, target)
+        .await
+        .map_err(Error::Private)?;
+    for sidecar in sqlite_sidecars(target)
+        .into_iter()
+        .chain(sqlite_sidecars(staging))
+    {
+        if let Err(error) = tokio::fs::remove_file(&sidecar).await
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::debug!(path = %sidecar.display(), %error, "removing stale SQLite sidecar failed");
+        }
+    }
+    Ok(())
+}
+
+async fn checkpoint_truncate(file: &Path) -> Result<(), Error> {
+    let mut options = SqliteConnectOptions::new().filename(file);
+    if let Some(pragma) = faro_core::vault::presage_db_pragma_for(file) {
+        options = options.pragma("key", pragma);
+    }
+    let mut connection = sqlx::ConnectOptions::connect(&options).await?;
+    sqlx::query("PRAGMA wal_checkpoint(TRUNCATE)")
+        .execute(&mut connection)
+        .await?;
+    sqlx::Connection::close(connection).await?;
+    Ok(())
+}
+
+fn sqlite_sidecars(file: &Path) -> [std::path::PathBuf; 2] {
+    let mut wal = file.as_os_str().to_owned();
+    wal.push("-wal");
+    let mut shm = file.as_os_str().to_owned();
+    shm.push("-shm");
+    [std::path::PathBuf::from(wal), std::path::PathBuf::from(shm)]
+}
+
+fn sqlite_family(file: &Path) -> [std::path::PathBuf; 3] {
+    let [wal, shm] = sqlite_sidecars(file);
+    [file.to_path_buf(), wal, shm]
 }
 
 /// Open (creating if needed) presage's database. New identity keys of
@@ -316,5 +426,94 @@ mod tests {
             .unwrap();
         assert!(kept.is_some_and(|k| k.bytes == key.bytes), "keys stay");
         assert!(store.group([1; 32]).await.unwrap().is_some(), "groups stay");
+    }
+
+    #[tokio::test]
+    async fn swap_store_files_checkpoints_wal_and_clears_stale_sidecars() {
+        use presage::libsignal_service::zkgroup::profiles::ProfileKey;
+        use presage::store::ContentsStore as _;
+
+        let dir = tempfile::tempdir().unwrap();
+        let target = store_file(dir.path());
+        let staging = staging_store_file(dir.path());
+
+        // Populate an old target DB and leave stale sidecar files beside it.
+        let mut old_store = open_store(&target).await.unwrap();
+        let old_person = uuid::Uuid::from_u128(1);
+        old_store
+            .upsert_profile_key(&old_person, ProfileKey::create([1; 32]))
+            .await
+            .unwrap();
+        old_store.close().await;
+        for sidecar in sqlite_sidecars(&target) {
+            std::fs::write(&sidecar, b"stale").unwrap();
+        }
+
+        // Populate the staging DB, close it, and swap into place.
+        let mut new_store = open_store(&staging).await.unwrap();
+        let new_person = uuid::Uuid::from_u128(2);
+        new_store
+            .upsert_profile_key(&new_person, ProfileKey::create([2; 32]))
+            .await
+            .unwrap();
+        new_store.close().await;
+
+        swap_store_files(&staging, &target).await.unwrap();
+        assert!(!staging.exists());
+        for sidecar in sqlite_sidecars(&target) {
+            assert!(!sidecar.exists(), "stale sidecar left behind: {sidecar:?}");
+        }
+
+        let reopened = open_store(&target).await.unwrap();
+        assert_eq!(
+            reopened
+                .profile_key(&presage::libsignal_service::protocol::Aci::from(old_person).into())
+                .await
+                .unwrap(),
+            None
+        );
+        let kept = reopened
+            .profile_key(&presage::libsignal_service::protocol::Aci::from(new_person).into())
+            .await
+            .unwrap();
+        assert!(kept.is_some_and(|k| k.bytes == [2; 32]));
+        reopened.close().await;
+    }
+
+    #[tokio::test]
+    async fn swap_store_files_works_under_active_vault() {
+        use presage::libsignal_service::zkgroup::profiles::ProfileKey;
+        use presage::store::ContentsStore as _;
+
+        let dir = tempfile::tempdir().unwrap();
+        let (_, keys) = faro_core::vault::VaultHeader::create("test-passphrase").unwrap();
+        faro_core::vault::set_active_keys(Some((dir.path().to_path_buf(), keys)));
+
+        let target = store_file(dir.path());
+        let staging = staging_store_file(dir.path());
+
+        let mut new_store = open_store(&staging).await.unwrap();
+        let person = uuid::Uuid::from_u128(9);
+        new_store
+            .upsert_profile_key(&person, ProfileKey::create([9; 32]))
+            .await
+            .unwrap();
+        new_store.close().await;
+
+        swap_store_files(&staging, &target).await.unwrap();
+        let raw = std::fs::read(&target).unwrap();
+        assert!(
+            !raw.starts_with(b"SQLite format 3\0"),
+            "swapped presage.db must remain SQLCipher-encrypted"
+        );
+        let reopened = open_store(&target).await.unwrap();
+        let kept = reopened
+            .profile_key(&presage::libsignal_service::protocol::Aci::from(person).into())
+            .await
+            .unwrap();
+        assert!(kept.is_some_and(|k| k.bytes == [9; 32]));
+        reopened.close().await;
+
+        faro_core::vault::set_active_keys(None);
     }
 }

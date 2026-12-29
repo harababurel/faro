@@ -6,8 +6,8 @@ use faro_core::backend::{
     BackendError, BackendEvent, OutgoingAttachment, OutgoingEdit, OutgoingMessage,
 };
 use faro_core::domain::{
-    AttachmentRef, AttachmentStatus, ConversationId, DeliveryStatus, Direction, Mention, Message,
-    MessageBody, MessageRef, ServiceId, StyleSpan, Timestamp,
+    AttachmentRef, AttachmentStatus, ConnectionState, ConversationId, DeliveryStatus, Direction,
+    Mention, Message, MessageBody, MessageRef, ServiceId, StyleSpan, Timestamp,
 };
 use faro_core::file_names;
 
@@ -23,9 +23,18 @@ use crate::app::state::{
 /// Signal's object-replacement placeholder for an inline mention (D72).
 const MENTION_PLACEHOLDER: char = '\u{FFFC}';
 
-/// Block outgoing sends if a participant in `conversation` has an unacknowledged
-/// safety-number change (D163), or if the conversation is blocked (D176).
+/// Block outgoing sends if the device is unlinked/deprecated, if the
+/// conversation is blocked (D176), or if a participant in `conversation` has
+/// an unacknowledged safety-number change (D163).
 pub fn block_if_key_changed(state: &mut State, conversation: ConversationId) -> bool {
+    if state.connection == ConnectionState::Unlinked {
+        state.notice = Some(Notice::error(state.short_relink_notice()));
+        return true;
+    }
+    if state.connection == ConnectionState::Deprecated {
+        state.notice = Some(Notice::error(BackendError::Deprecated.to_string()));
+        return true;
+    }
     if state.summary(conversation).is_some_and(|s| s.state.blocked) {
         state.notice = Some(Notice::warning(format!(
             "{} is blocked — unblock before sending",

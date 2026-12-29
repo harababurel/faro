@@ -293,8 +293,9 @@ fn on_device_unlinked(
             }
             if was_current {
                 state.connection = ConnectionState::Unlinked;
-                state.notice = Some(Notice::info(format!(
-                    "Unlinked {name} — run `faro link` to link again"
+                state.notice = Some(Notice::error(format!(
+                    "Unlinked {name} — quit and run `{}` to link again",
+                    state.relink_command
                 )));
             } else {
                 state.notice = Some(Notice::info(format!("Unlinked {name}")));
@@ -1121,7 +1122,21 @@ fn on_backend(state: &mut State, event: BackendEvent) -> Vec<Effect> {
             ));
         }
         BackendEvent::Error(error) => {
-            state.notice = Some(Notice::warning(format!("Signal: {error}")));
+            state.notice = Some(match error {
+                faro_core::backend::BackendError::Unlinked => {
+                    Notice::error(state.short_relink_notice())
+                }
+                faro_core::backend::BackendError::Deprecated => Notice::error(error.to_string()),
+                faro_core::backend::BackendError::Network(_)
+                | faro_core::backend::BackendError::RateLimited { .. }
+                | faro_core::backend::BackendError::Protocol(_)
+                | faro_core::backend::BackendError::Storage(_)
+                | faro_core::backend::BackendError::NotFound
+                | faro_core::backend::BackendError::Unsupported(_)
+                | faro_core::backend::BackendError::NotAllowed => {
+                    Notice::warning(format!("Signal: {error}"))
+                }
+            });
         }
     }
     if persistent(&event) {

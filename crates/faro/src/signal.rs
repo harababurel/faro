@@ -5,63 +5,218 @@
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::Path;
+use std::time::Duration;
 
 use anyhow::Context as _;
 use faro_core::backend::BackendEvents;
 use faro_core::domain::ServiceId;
 use faro_core::guard::Allowlist;
 use faro_core::paths::Paths;
-use faro_core::store::{Profile, Store};
-use faro_presage::{PresageBackend, TransferOutcome, TransferStage};
+use faro_core::store::{ACCOUNT_ACI_KEY, Profile, Store};
+use faro_presage::{LinkCheck, PresageBackend, TransferOutcome, TransferStage};
+
+/// How long `faro link` waits for Signal to confirm whether an existing link
+/// is still valid before refusing without `--relink`.
+const LINK_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
+
+struct ExistingLink {
+    aci: Option<ServiceId>,
+    active_to_unlink: Option<faro_presage::Linked>,
+}
+
+/// Inspect an existing `presage.db`, if any, and decide whether linking may
+/// proceed (auto-allowing when Signal already unlinked this device).
+async fn inspect_existing_link(
+    data_dir: &Path,
+    target: &Path,
+    relink: bool,
+) -> anyhow::Result<ExistingLink> {
+    if !tokio::fs::try_exists(target)
+        .await
+        .with_context(|| format!("checking {}", target.display()))?
+    {
+        return Ok(ExistingLink {
+            aci: None,
+            active_to_unlink: None,
+        });
+    }
+    let existing_store = faro_presage::open_store(target)
+        .await
+        .with_context(|| format!("opening {}", target.display()))?;
+    if !faro_presage::is_linked(&existing_store).await {
+        existing_store.close().await;
+        return Ok(ExistingLink {
+            aci: None,
+            active_to_unlink: None,
+        });
+    }
+    let existing = faro_presage::load(existing_store)
+        .await
+        .with_context(|| format!("loading {}", target.display()))?;
+    let aci = Some(ServiceId::Aci(existing.registration_data().service_ids.aci));
+    if relink {
+        say(&format!(
+            "Replacing the Signal link in {} (your local history and config are kept).\n",
+            data_dir.display()
+        ));
+        return Ok(ExistingLink {
+            aci,
+            active_to_unlink: Some(existing),
+        });
+    }
+    say("Checking existing link with Signal…\n");
+    match faro_presage::check_link(&existing, LINK_CHECK_TIMEOUT).await {
+        LinkCheck::Unlinked => {
+            existing.store().close().await;
+            say(
+                "Signal no longer recognises this device (it was unlinked). \
+                 Linking again — your local history and config are kept.\n",
+            );
+            Ok(ExistingLink {
+                aci,
+                active_to_unlink: None,
+            })
+        }
+        LinkCheck::Active => {
+            existing.store().close().await;
+            anyhow::bail!(
+                "{} is already linked to a working Signal account. To replace \
+                 this link, run `faro link --relink` (your local history and \
+                 config are kept)",
+                data_dir.display()
+            );
+        }
+        LinkCheck::Offline(reason) => {
+            existing.store().close().await;
+            anyhow::bail!(
+                "{} is already linked, and checking with Signal failed ({reason}). \
+                 Run `faro link --relink` to replace it anyway (your local history \
+                 and config are kept)",
+                data_dir.display()
+            );
+        }
+    }
+}
 
 /// Link this computer as a new device, showing the QR code to scan, and
 /// import the link-time history archive if the phone sends one (M11, D164).
+///
+/// When `presage.db` is already linked, checks with Signal first: if Signal
+/// already unlinked this device, re-linking proceeds automatically (staging
+/// into a sibling DB and swapping only on success so `Ctrl+C` or errors leave
+/// existing data untouched). Pass `relink = true` (`--relink`) to replace a
+/// link that still works or can't be verified online.
 pub async fn link(
     paths: &Paths,
     device_name: Option<String>,
+    relink: bool,
     allowlist: Option<&Allowlist>,
 ) -> anyhow::Result<()> {
     let data_dir = paths.data_dir();
-    let file = faro_presage::store_file(data_dir);
-    let store = faro_presage::open_store(&file)
-        .await
-        .with_context(|| format!("opening {}", file.display()))?;
-    if faro_presage::is_linked(&store).await {
-        anyhow::bail!(
-            "{} is already linked to a Signal account. To link again, unlink \"faro\" in \
-             Signal on your phone (Settings › Linked devices), then delete {} and run \
-             `faro link` again",
-            data_dir.display(),
-            file.display()
-        );
-    }
+    let target = faro_presage::store_file(data_dir);
+    let staging = faro_presage::staging_store_file(data_dir);
+    faro_presage::remove_store_files(&staging).await;
+
+    let faro_db_aci = Store::account_aci_of(&paths.db_file()).await.ok().flatten();
+    let existing = inspect_existing_link(data_dir, &target, relink).await?;
+    let expected_aci = existing.aci.or(faro_db_aci);
+    let old_active = existing.active_to_unlink;
     let name = device_name.unwrap_or_else(|| {
         let host = gethostname::gethostname();
         faro_presage::default_device_name(host.to_str())
     });
-    let linked = faro_presage::link(store, name.clone(), |url| {
+
+    let staging_store = faro_presage::open_store(&staging)
+        .await
+        .with_context(|| format!("opening {}", staging.display()))?;
+    let staging_handle = staging_store.clone();
+    let linking = faro_presage::link(staging_store, name.clone(), |url| {
         let qr = qr_code(url.as_str(), qr_colors()).unwrap_or_default();
         say(&format!(
             "\nOn your phone, open Signal › Settings › Linked devices › Link new device, \
              and scan this code:\n\n{qr}\nThe device will be called \"{name}\". Waiting…\n"
         ));
-    })
-    .await
-    .context("linking failed")?;
-    let aci = linked.registration_data().service_ids.aci;
-    say(&format!("\nLinked. This account's Signal ID is {aci}.\n"));
+    });
+    let linked = tokio::select! {
+        res = linking => match res {
+            Ok(linked) => linked,
+            Err(error) => {
+                staging_handle.close().await;
+                faro_presage::remove_store_files(&staging).await;
+                if let Some(old) = old_active {
+                    old.store().close().await;
+                }
+                return Err(error).context("linking failed");
+            }
+        },
+        _ = tokio::signal::ctrl_c() => {
+            staging_handle.close().await;
+            faro_presage::remove_store_files(&staging).await;
+            if let Some(old) = old_active {
+                old.store().close().await;
+            }
+            say("\nCancelled linking. Existing data was not changed.\n");
+            return Ok(());
+        }
+    };
 
-    if let Some(ephemeral_key) = linked.registration_data().ephemeral_backup_key() {
-        transfer_history(
-            &linked,
-            &ephemeral_key,
-            ServiceId::Aci(aci),
-            paths,
-            allowlist,
-        )
-        .await?;
+    let aci = linked.registration_data().service_ids.aci;
+    let new_me = ServiceId::Aci(aci);
+    if let Some(expected) = expected_aci
+        && expected != new_me
+    {
+        faro_presage::unlink_self_best_effort(&linked).await;
+        linked.store().close().await;
+        faro_presage::remove_store_files(&staging).await;
+        if let Some(old) = old_active {
+            old.store().close().await;
+        }
+        anyhow::bail!(
+            "{} belongs to Signal account {expected}, but you scanned {new_me}. \
+             The new link was cancelled and your existing data was not changed. \
+             Use `--data-dir DIR` to link a different Signal account",
+            data_dir.display()
+        );
     }
 
+    // `ephemeral_backup_key` is `#[serde(skip)]` in presage: capture it before
+    // closing and swapping the staged database onto `presage.db`.
+    let ephemeral_key = linked.registration_data().ephemeral_backup_key();
+    linked.store().close().await;
+    drop(linked);
+
+    if let Some(old) = old_active {
+        faro_presage::unlink_self_best_effort(&old).await;
+        old.store().close().await;
+    }
+
+    faro_presage::swap_store_files(&staging, &target)
+        .await
+        .with_context(|| format!("replacing {}", target.display()))?;
+
+    let store = faro_presage::open_store(&target)
+        .await
+        .with_context(|| format!("reopening {}", target.display()))?;
+    let linked = faro_presage::load(store)
+        .await
+        .with_context(|| format!("reloading {}", target.display()))?;
+
+    say(&format!("\nLinked. This account's Signal ID is {aci}.\n"));
+
+    if let Some(ephemeral_key) = ephemeral_key {
+        transfer_history(&linked, &ephemeral_key, new_me, paths, allowlist).await?;
+    }
+
+    // Record the owning ACI in `faro.db` so future re-links can still detect a
+    // wrong-account scan even if `presage.db` was removed beforehand.
+    if let Ok(faro_store) = Store::open(&paths.db_file(), Profile::Signal).await {
+        let _ = faro_store
+            .set_app_state(ACCOUNT_ACI_KEY, &new_me.to_string())
+            .await;
+        let _ = faro_store.close().await;
+    }
+
+    linked.store().close().await;
     say("Next: `faro ids --username <your username>` prints the IDs for an allowlist.\n");
     Ok(())
 }

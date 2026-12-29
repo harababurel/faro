@@ -899,3 +899,13 @@ Notes (version, OS, terminal, what went wrong):
 - [ ] **Replies, reactions and `@mentions` on iOS 8.41+:** from faro, send a quoted reply, a reaction (and reaction removal), and a group `@mention`: all three appear properly on Signal iOS 8.41+.
 
 Notes (version, OS, terminal, what went wrong):
+
+## Unlinked device UX & staged re-linking (D182)
+
+- [ ] **Unlinked detection in TUI:** unlink faro from Signal on your phone, then launch `faro`: after ~1 s (1 retry confirmation), the footer shows `✗ unlinked · run faro link`, the logo screen shows the unlinked alert + history reassurance, opening a chat shows the 1-row red strip at the top, and attempting to send keeps your draft in the input without inserting a Failed message.
+- [ ] **Single-instance lock:** while `faro` is open, run `faro link` in another terminal: it refuses immediately saying faro is already running on that data dir.
+- [ ] **Ctrl+C safety & automatic re-link:** quit `faro`, run `faro link` (no flags needed): it checks Signal, detects the unlink, prints that local history and config are kept, and shows a QR code. Press `Ctrl+C` before scanning: it cleans up `.presage.db.relink` and leaves `presage.db` untouched. Run `faro link` again and scan: it re-links cleanly, keeps existing `faro.db` history/drafts/settings (even if you accept history transfer), and reconnects.
+- [ ] **Encrypted vault re-link:** on a data dir encrypted with `faro encrypt`, verify `faro link --relink` prompts for the passphrase, keeps `presage.db` encrypted on disk after swap, and launches normally afterwards.
+- [ ] **Wrong-account guardrail:** on a test data dir, run `faro link --relink` and scan with a different Signal account: faro unlinks the accidental registration, leaves the original `presage.db` and `faro.db` untouched, and points to `--data-dir`.
+
+Notes (version, OS, terminal, what went wrong):

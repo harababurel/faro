@@ -354,7 +354,10 @@ pub fn format_backend_event(
                 vec!["* Disconnected".to_owned()]
             }
             ConnectionState::Unlinked => {
-                vec!["* Device unlinked — run `faro link` to link again".to_owned()]
+                vec![format!("* {}", state.full_relink_notice())]
+            }
+            ConnectionState::Deprecated => {
+                vec!["* faro is too old for Signal — please update faro".to_owned()]
             }
             ConnectionState::Connected if prev_connection == ConnectionState::Disconnected => {
                 vec!["* Connected".to_owned()]
@@ -439,10 +442,11 @@ pub fn format_conversations(state: &State, now: Timestamp) -> Vec<String> {
 /// Format a summary of the active conversation and connection state.
 pub fn format_status(state: &State, now: Timestamp) -> Vec<String> {
     let conn = match state.connection {
-        ConnectionState::Connecting => "connecting",
-        ConnectionState::Connected => "connected",
-        ConnectionState::Disconnected => "disconnected",
-        ConnectionState::Unlinked => "unlinked",
+        ConnectionState::Connecting => "connecting".to_owned(),
+        ConnectionState::Connected => "connected".to_owned(),
+        ConnectionState::Disconnected => "disconnected".to_owned(),
+        ConnectionState::Unlinked => format!("unlinked (run `{}`)", state.relink_command),
+        ConnectionState::Deprecated => "update required (please update faro)".to_owned(),
     };
     let unread_total = state.unread_total(now);
     let Some(open) = &state.open else {
@@ -561,10 +565,13 @@ pub fn on_app_event(
         Some(
             BackendEvent::ReadElsewhere(_)
                 | BackendEvent::Connection(
-                    ConnectionState::Disconnected | ConnectionState::Unlinked
+                    ConnectionState::Disconnected
+                        | ConnectionState::Unlinked
+                        | ConnectionState::Deprecated
                 )
         )
     ) || matches!(event, AppEvent::Tick);
+    let was_banner_printed = *printed_banner;
     let messages_loaded_for = if let AppEvent::MessagesLoaded { conversation, .. } = &event {
         Some(*conversation)
     } else {
@@ -614,7 +621,62 @@ pub fn on_app_event(
         }
     }
 
-    if *printed_banner && let Some(backend_event) = &backend_snapshot {
+    emit_backend_and_notice(
+        state,
+        backend_snapshot.as_ref(),
+        prev_connection,
+        *printed_banner,
+        was_banner_printed,
+        tz,
+        now,
+        &mut lines,
+    );
+
+    // Keep linear mode free of modal TUI overlays so `seeing_open()` stays true.
+    state.palette = None;
+    state.popup = None;
+    state.focus = Focus::Input;
+
+    (effects, lines)
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal helper formatting backend events and notices for on_app_event"
+)]
+fn emit_backend_and_notice(
+    state: &mut State,
+    backend_snapshot: Option<&BackendEvent>,
+    prev_connection: ConnectionState,
+    printed_banner: bool,
+    was_banner_printed: bool,
+    tz: &TimeZone,
+    now: Timestamp,
+    lines: &mut Vec<String>,
+) {
+    let current_is_fatal_connection = matches!(
+        backend_snapshot,
+        Some(BackendEvent::Connection(
+            ConnectionState::Unlinked | ConnectionState::Deprecated
+        ))
+    );
+    if printed_banner && !was_banner_printed && !current_is_fatal_connection {
+        match state.connection {
+            ConnectionState::Unlinked => {
+                lines.push(format!("* {}", state.full_relink_notice()));
+                let _ = state.notice.take();
+            }
+            ConnectionState::Deprecated => {
+                lines.push("* faro is too old for Signal — please update faro".to_owned());
+                let _ = state.notice.take();
+            }
+            ConnectionState::Connecting
+            | ConnectionState::Connected
+            | ConnectionState::Disconnected => {}
+        }
+    }
+
+    if printed_banner && let Some(backend_event) = backend_snapshot {
         lines.extend(format_backend_event(
             state,
             backend_event,
@@ -624,16 +686,27 @@ pub fn on_app_event(
         ));
     }
 
-    if let Some(notice_line) = drain_notice(state) {
+    // `receive()` emits `Connection(Unlinked | Deprecated)` followed by the
+    // matching `BackendEvent::Error`, which would otherwise print twice.
+    let redundant_connection_error = matches!(
+        (backend_snapshot, state.connection),
+        (
+            Some(BackendEvent::Error(
+                faro_core::backend::BackendError::Unlinked
+            )),
+            ConnectionState::Unlinked,
+        ) | (
+            Some(BackendEvent::Error(
+                faro_core::backend::BackendError::Deprecated
+            )),
+            ConnectionState::Deprecated,
+        )
+    );
+    if redundant_connection_error {
+        let _ = state.notice.take();
+    } else if let Some(notice_line) = drain_notice(state) {
         lines.push(notice_line);
     }
-
-    // Keep linear mode free of modal TUI overlays so `seeing_open()` stays true.
-    state.palette = None;
-    state.popup = None;
-    state.focus = Focus::Input;
-
-    (effects, lines)
 }
 
 /// Process one line of user input from stdin in linear mode, returning the
@@ -1213,5 +1286,38 @@ mod tests {
         // `/quit` sets `state.quit`.
         let _ = handle_line(&mut state, "/quit", &tz, now);
         assert!(state.quit);
+    }
+
+    #[test]
+    fn unlinked_connection_and_error_deduplicate_in_linear_mode() {
+        let mut state = loaded_state();
+        let tz = utc();
+        let now = Timestamp::from_millis(1_700_000_000_000);
+        let mut printed_banner = true;
+
+        let (_, lines1) = on_app_event(
+            &mut state,
+            AppEvent::Backend(BackendEvent::Connection(ConnectionState::Unlinked)),
+            &mut printed_banner,
+            &tz,
+            now,
+        );
+        assert_eq!(lines1.len(), 1);
+        assert!(lines1[0].contains("faro link"), "{lines1:?}");
+        assert!(lines1[0].contains("local history is kept"), "{lines1:?}");
+
+        let (_, lines2) = on_app_event(
+            &mut state,
+            AppEvent::Backend(BackendEvent::Error(
+                faro_core::backend::BackendError::Unlinked,
+            )),
+            &mut printed_banner,
+            &tz,
+            now,
+        );
+        assert!(
+            lines2.is_empty(),
+            "redundant BackendError::Unlinked should not duplicate: {lines2:?}"
+        );
     }
 }

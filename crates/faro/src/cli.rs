@@ -140,6 +140,10 @@ pub enum Command {
         /// Name shown in the phone's list of linked devices [default: faro (<hostname>)]
         #[arg(long, value_name = "NAME")]
         device_name: Option<String>,
+        /// Replace an existing Signal link even if it still works (or can't be
+        /// checked online). Your message history in faro.db and config are kept
+        #[arg(long)]
+        relink: bool,
     },
     /// Print the Signal IDs an allowlist needs: this account's, the given
     /// usernames' and the known groups' (titles and IDs only)
@@ -238,8 +242,22 @@ mod tests {
     fn parses_subcommands() {
         assert_eq!(Cli::try_parse_from(["faro"]).unwrap().command, None);
         let cli = Cli::try_parse_from(["faro", "link", "--data-dir", "/tmp/x"]).unwrap();
-        assert_eq!(cli.command, Some(Command::Link { device_name: None }));
+        assert_eq!(
+            cli.command,
+            Some(Command::Link {
+                device_name: None,
+                relink: false,
+            })
+        );
         assert_eq!(cli.data_dir, Some(PathBuf::from("/tmp/x")));
+        let cli = Cli::try_parse_from(["faro", "link", "--relink"]).unwrap();
+        assert_eq!(
+            cli.command,
+            Some(Command::Link {
+                device_name: None,
+                relink: true,
+            })
+        );
         let cli =
             Cli::try_parse_from(["faro", "ids", "--username", "a.1", "--username", "b.2"]).unwrap();
         assert_eq!(

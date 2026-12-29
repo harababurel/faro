@@ -2161,7 +2161,46 @@ fn linked_devices_list_confirm_and_unlink() {
     assert_eq!(state.devices.as_ref().map(Vec::len), Some(1));
     assert_eq!(
         state.notice.as_ref().map(|n| n.text.as_str()),
-        Some("Unlinked faro (workstation) — run `faro link` to link again")
+        Some("Unlinked faro (workstation) — quit and run `faro link` to link again")
+    );
+    assert_eq!(
+        state.notice.as_ref().map(|n| n.level),
+        Some(crate::app::state::NoticeLevel::Error)
+    );
+}
+
+#[test]
+fn sending_while_unlinked_keeps_draft_and_command_error_does_not_flip_connection() {
+    let mut state = loaded_state();
+    state.connection = ConnectionState::Connected;
+
+    // A BackendEvent::Error(Unlinked) alone must NOT flip global connection
+    // state (HTTP 403 on an RPC maps to Unauthorized in libsignal-service).
+    let _ = update(
+        &mut state,
+        AppEvent::Backend(BackendEvent::Error(
+            faro_core::backend::BackendError::Unlinked,
+        )),
+    );
+    assert_eq!(state.connection, ConnectionState::Connected);
+
+    // Only Connection(Unlinked) flips global state and blocks sends cleanly.
+    let _ = update(
+        &mut state,
+        AppEvent::Backend(BackendEvent::Connection(ConnectionState::Unlinked)),
+    );
+    assert_eq!(state.connection, ConnectionState::Unlinked);
+    state.open.as_mut().unwrap().input.insert_str("keep me");
+    let before = state.open.as_ref().unwrap().messages.len();
+    let effects = update(&mut state, key(KeyCode::Enter, KeyModifiers::NONE));
+    assert!(effects.is_empty(), "send should be blocked while unlinked");
+    assert_eq!(state.open.as_ref().unwrap().input.text(), "keep me");
+    assert_eq!(state.open.as_ref().unwrap().messages.len(), before);
+    assert!(
+        state
+            .notice
+            .as_ref()
+            .is_some_and(|n| n.text.contains("faro link"))
     );
 }
 

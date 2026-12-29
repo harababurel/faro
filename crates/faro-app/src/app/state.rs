@@ -213,6 +213,9 @@ pub struct State {
     /// The config file faro read at startup (the default or `--config`),
     /// shown in About (D94).
     pub config_path: PathBuf,
+    /// Command shown to the user if Signal unlinks this device (`faro link`,
+    /// or `faro link --data-dir ...` when a custom data dir was given).
+    pub relink_command: String,
     /// Clipboard image paste state (`Ctrl+V`, D91, D150).
     pub pasting: PasteState,
     /// Attachments currently downloading (`<= MAX_DOWNLOADS_IN_FLIGHT`, D75).
@@ -1266,6 +1269,7 @@ impl State {
             restoring_session: RestoringSession::NotLoaded,
             saved_session: None,
             devices: None,
+            relink_command: "faro link".to_owned(),
         };
         state.recount_names();
         state
@@ -1276,6 +1280,21 @@ impl State {
     pub fn with_passphrase_verifier(mut self, verifier: Option<PassphraseVerifier>) -> Self {
         self.lock.verifier = verifier;
         self
+    }
+
+    /// Short actionable notice for narrow surfaces (footer) when Signal has
+    /// unlinked this device.
+    pub fn short_relink_notice(&self) -> String {
+        format!("Unlinked — quit and run `{}`", self.relink_command)
+    }
+
+    /// Full actionable notice when Signal has unlinked this device, reassuring
+    /// the user that local history is kept.
+    pub fn full_relink_notice(&self) -> String {
+        format!(
+            "Unlinked from Signal — quit and run `{}` (local history is kept)",
+            self.relink_command
+        )
     }
 
     /// Active clipboard paste phase for `conversation`, if any.

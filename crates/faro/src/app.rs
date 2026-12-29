@@ -73,6 +73,12 @@ pub async fn load_directory<B: Backend>(backend: &B, store: &Store) -> anyhow::R
     );
     store.upsert_contacts(contacts.clone()).await?;
     store.upsert_groups(groups.clone()).await?;
+    store
+        .set_app_state(
+            faro_core::store::ACCOUNT_ACI_KEY,
+            &account.service_id.to_string(),
+        )
+        .await?;
     match backend.identities().await {
         Ok(identities) => store.upsert_identities(identities).await?,
         Err(error) => tracing::warn!(%error, "reading safety numbers failed"),
@@ -159,6 +165,7 @@ pub(super) fn initial_state(
     state.attachments_dir.clone_from(&startup.attachments_dir);
     state.pictures_dir.clone_from(&startup.pictures_dir);
     state.config_path.clone_from(&startup.path);
+    state.relink_command.clone_from(&startup.relink_command);
     sense_terminal(&mut state, detected);
     for problem in state.user_themes.load(std::mem::take(&mut startup.themes)) {
         startup

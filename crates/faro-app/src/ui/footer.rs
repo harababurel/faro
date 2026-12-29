@@ -183,12 +183,20 @@ pub fn render(
         ConnectionState::Connecting => ("◌", "connecting…", theme.warning),
         ConnectionState::Disconnected => ("○", "offline, retrying", theme.error),
         ConnectionState::Unlinked => ("✗", "unlinked", theme.error),
+        ConnectionState::Deprecated => ("✗", "update required", theme.error),
     };
     let mut left = vec![
         Span::raw(" "),
         Span::styled(glyph, Style::new().fg(colour)),
         Span::styled(format!(" {label}"), theme.muted()),
     ];
+    if state.connection == ConnectionState::Unlinked && state.notice.is_none() {
+        left.push(Span::styled(" · ", theme.muted()));
+        left.push(Span::styled(
+            format!("run {}", state.relink_command),
+            Style::new().fg(theme.error),
+        ));
+    }
     if state.is_demo() {
         left.push(Span::styled(" · ", theme.muted()));
         left.push(Span::styled(DEMO, theme.muted()));

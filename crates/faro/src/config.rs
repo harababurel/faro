@@ -43,6 +43,9 @@ pub struct Startup {
     pub profile: faro_core::store::Profile,
     /// Passphrase verifier when the vault is encrypted at rest (D168).
     pub passphrase_verifier: Option<crate::app::state::PassphraseVerifier>,
+    /// Command shown to the user if Signal unlinks this device (`faro link`,
+    /// or `faro link --data-dir ...` when a custom data dir was given).
+    pub relink_command: String,
 }
 
 /// The file written on first run: every setting and default key binding,

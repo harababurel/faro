@@ -60,6 +60,19 @@ fn main() -> anyhow::Result<()> {
     paths
         .ensure_data_dirs()
         .with_context(|| format!("creating data directory {}", paths.data_dir().display()))?;
+    let needs_lock = !matches!(
+        cli.command,
+        Some(cli::Command::Demo(_) | cli::Command::Doctor)
+    );
+    let _data_dir_lock = if needs_lock {
+        Some(paths::DataDirLock::acquire(paths.data_dir())?)
+    } else {
+        None
+    };
+    let relink_command = match cli.data_dir.as_ref().filter(|_| demo.is_none()) {
+        Some(dir) => format!("faro link --data-dir {}", dir.display()),
+        None => "faro link".to_owned(),
+    };
     let (_log_guard, log_file) = logging::init(&paths.log_dir())?;
     // Reads TZ or /etc/localtime once, before the UI; falls back to UTC.
     let tz = jiff::tz::TimeZone::system();
@@ -95,11 +108,20 @@ fn main() -> anyhow::Result<()> {
         Some(cli::Command::Passwd) => {
             return local.block_on(&runtime, vault::passwd(&paths));
         }
-        Some(cli::Command::Link { device_name }) => {
+        Some(cli::Command::Link {
+            device_name,
+            relink,
+        }) => {
             return local.block_on(&runtime, async {
                 let _ = vault::unlock_cli(paths.data_dir(), &settings.security.passphrase_command)
                     .await?;
-                signal::link(&paths, device_name, allowlist.as_ref()).await
+                Box::pin(signal::link(
+                    &paths,
+                    device_name,
+                    relink,
+                    allowlist.as_ref(),
+                ))
+                .await
             });
         }
         Some(cli::Command::Ids { usernames }) => {
@@ -130,6 +152,7 @@ fn main() -> anyhow::Result<()> {
                     themes,
                     profile,
                     passphrase_verifier: None,
+                    relink_command,
                 };
                 std::io::stdout()
                     .write_all(app::doctor(detected, startup).as_bytes())
@@ -173,6 +196,7 @@ fn main() -> anyhow::Result<()> {
             themes,
             profile,
             passphrase_verifier,
+            relink_command,
         };
         let result = if let Some(args) = &demo {
             serve_demo(args, allowlist, &store, tz, detected, startup, linear).await

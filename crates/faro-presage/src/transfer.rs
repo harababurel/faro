@@ -531,14 +531,37 @@ impl TransferredHistory {
             store.apply(event).await?;
         }
 
+        let existing: HashMap<ConversationId, ConversationState> = store
+            .conversations()
+            .await?
+            .into_iter()
+            .map(|c| (c.id, c.state))
+            .collect();
+
         for (conversation, state) in &self.conversations {
             if allowlist.is_some_and(|list| !list.allows(*conversation)) {
                 continue;
             }
             summary.conversations += 1;
-            store
-                .set_conversation_state(*conversation, state.clone())
-                .await?;
+            // On re-link, keep local device-only curation (drafts, allowlist,
+            // notify level, remote transcription, quarantine flags) while
+            // updating Signal-synced archived/pinned/muted/hidden state.
+            let merged = match existing.get(conversation) {
+                Some(local) => ConversationState {
+                    hidden: state.hidden || local.hidden,
+                    archived: state.archived,
+                    pinned: state.pinned,
+                    muted_until: state.muted_until,
+                    draft: local.draft.clone(),
+                    allowed: local.allowed,
+                    notify: local.notify,
+                    remote_transcription: local.remote_transcription,
+                    request: local.request,
+                    blocked: local.blocked,
+                },
+                None => state.clone(),
+            };
+            store.set_conversation_state(*conversation, merged).await?;
         }
 
         for (person, nickname) in &self.nicknames {
@@ -2599,6 +2622,62 @@ mod tests {
                 0
             );
             guarded_store.close().await.unwrap();
+
+            // Re-linking into an existing `faro.db` preserves local-only
+            // curation (draft, allowlist, notify, remote transcription) while
+            // taking synced archived/pinned/muted flags from the backup.
+            let existing_store = Store::memory();
+            existing_store
+                .apply(BackendEvent::ContactUpdated(Contact {
+                    service_id: alice,
+                    name: Some("Alice".to_owned()),
+                    profile_name: None,
+                    phone: None,
+                }))
+                .await
+                .unwrap();
+            existing_store
+                .set_conversation_state(
+                    ConversationId::Direct(alice),
+                    ConversationState {
+                        hidden: true,
+                        archived: false,
+                        pinned: None,
+                        muted_until: None,
+                        draft: Some(MessageBody::new("unsent draft")),
+                        allowed: true,
+                        notify: NotifyLevel::Mentions,
+                        remote_transcription: RemoteTranscription::Allowed,
+                        request: false,
+                        blocked: false,
+                    },
+                )
+                .await
+                .unwrap();
+            history
+                .save_to_faro_store(&existing_store, &presage_store, me, None)
+                .await
+                .unwrap();
+            let merged = existing_store
+                .conversations()
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|s| s.id == ConversationId::Direct(alice))
+                .unwrap();
+            assert_eq!(
+                merged.state.draft.as_ref().map(MessageBody::expose),
+                Some("unsent draft")
+            );
+            assert!(merged.state.allowed);
+            assert!(merged.state.hidden);
+            assert_eq!(merged.state.notify, NotifyLevel::Mentions);
+            assert_eq!(
+                merged.state.remote_transcription,
+                RemoteTranscription::Allowed
+            );
+            assert_eq!(merged.state.pinned, Some(0));
+            existing_store.close().await.unwrap();
         }
     }
 }

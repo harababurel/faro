@@ -1665,3 +1665,45 @@ async fn nameless_contact_updates_preserve_known_name_profile_and_phone(kind: Ki
         Some("+44700000001")
     );
 }
+
+#[cfg(feature = "sqlite")]
+#[tokio::test]
+async fn account_aci_of_reads_app_state_and_falls_back_to_outgoing_sender() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("faro.db");
+    assert_eq!(Store::account_aci_of(&db).await.unwrap(), None);
+
+    // Older database without `account.aci`: falls back to the sole outgoing sender.
+    let store = Store::open(&db, Profile::Signal).await.unwrap();
+    store
+        .apply(BackendEvent::Message(Message {
+            conversation: direct(ALICE),
+            sender: aci(ME),
+            sent_at: ts(100),
+            direction: Direction::Outgoing(DeliveryStatus::Sent),
+            body: Some(MessageBody::new("hi")),
+            mentions: vec![],
+            quote: None,
+            previews: vec![],
+            attachments: vec![],
+            reactions: vec![],
+            edited_at: None,
+            deleted: false,
+            expires_in_secs: None,
+            expire_started_at: None,
+            system_event: None,
+        }))
+        .await
+        .unwrap();
+    store.close().await.unwrap();
+    assert_eq!(Store::account_aci_of(&db).await.unwrap(), Some(aci(ME)));
+
+    // Explicit `account.aci` in `app_state` takes precedence.
+    let store = Store::open(&db, Profile::Signal).await.unwrap();
+    store
+        .set_app_state(crate::store::ACCOUNT_ACI_KEY, &aci(BOB).to_string())
+        .await
+        .unwrap();
+    store.close().await.unwrap();
+    assert_eq!(Store::account_aci_of(&db).await.unwrap(), Some(aci(BOB)));
+}

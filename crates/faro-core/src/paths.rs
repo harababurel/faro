@@ -26,6 +26,7 @@ const LOG_DIR: &str = "logs";
 const ATTACHMENTS_DIR: &str = "attachments";
 const PICTURES_DIR: &str = "pictures";
 const DB_FILE: &str = "faro.db";
+const LOCK_FILE: &str = ".faro.lock";
 
 /// Permissions for directories faro creates.
 pub const DIR_MODE: u32 = 0o700;
@@ -168,6 +169,58 @@ pub fn demo_dir_around(dir: &Path) -> io::Result<Option<PathBuf>> {
         }
     }
     Ok(None)
+}
+
+/// Why [`DataDirLock::acquire`] failed.
+#[derive(Debug, thiserror::Error)]
+pub enum LockError {
+    #[error("faro is already running on {dir}; quit it first and try again")]
+    Busy { dir: PathBuf },
+    #[error("locking {path}: {source}")]
+    Io { path: PathBuf, source: io::Error },
+}
+
+/// Exclusive advisory lock on `<data_dir>/.faro.lock`, held for the lifetime
+/// of a faro session or CLI database command so two processes never touch
+/// `faro.db` or `presage.db` at the same time. Released on drop or exit.
+pub struct DataDirLock {
+    _file: File,
+}
+
+impl DataDirLock {
+    /// Acquire an exclusive non-blocking lock on `data_dir`.
+    ///
+    /// Blocking: call at startup, before the TUI.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "runs once at startup, before the TUI"
+    )]
+    pub fn acquire(data_dir: &Path) -> Result<Self, LockError> {
+        let path = data_dir.join(LOCK_FILE);
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .mode(FILE_MODE)
+            .open(&path)
+            .map_err(|source| LockError::Io {
+                path: path.clone(),
+                source,
+            })?;
+        if file
+            .metadata()
+            .is_ok_and(|m| m.permissions().mode() & 0o777 != FILE_MODE)
+        {
+            let _ = fs::set_permissions(&path, fs::Permissions::from_mode(FILE_MODE));
+        }
+        match file.try_lock() {
+            Ok(()) => Ok(Self { _file: file }),
+            Err(std::fs::TryLockError::WouldBlock) => Err(LockError::Busy {
+                dir: data_dir.to_owned(),
+            }),
+            Err(std::fs::TryLockError::Error(source)) => Err(LockError::Io { path, source }),
+        }
+    }
 }
 
 /// Whether `path` exists (following symlinks).
@@ -1207,5 +1260,22 @@ mod tests {
         );
         assert_eq!(demo_dir_around(&real[0]).unwrap(), None);
         assert_eq!(demo_dir_around(&tmp.path().join("other")).unwrap(), None);
+    }
+
+    #[test]
+    fn data_dir_lock_is_exclusive_and_private() {
+        let tmp = tempfile::tempdir().unwrap();
+        let lock = DataDirLock::acquire(tmp.path()).unwrap();
+        let lock_file = tmp.path().join(LOCK_FILE);
+        assert_eq!(
+            fs::metadata(&lock_file).unwrap().permissions().mode() & 0o777,
+            FILE_MODE
+        );
+        assert!(matches!(
+            DataDirLock::acquire(tmp.path()),
+            Err(LockError::Busy { .. })
+        ));
+        drop(lock);
+        assert!(DataDirLock::acquire(tmp.path()).is_ok());
     }
 }

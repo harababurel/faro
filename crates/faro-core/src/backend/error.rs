@@ -14,8 +14,12 @@ pub enum BackendError {
     Network(String),
 
     /// This device is no longer linked (or never was). Needs re-linking.
-    #[error("this device is not linked to a Signal account")]
+    #[error("device unlinked from Signal — quit and run `faro link` (local history is kept)")]
     Unlinked,
+
+    /// Signal rejected this client version as too old; updating faro is needed.
+    #[error("faro is too old for Signal — please update faro")]
+    Deprecated,
 
     /// The server asked us to slow down.
     #[error("rate limited by the Signal server")]
@@ -50,6 +54,7 @@ impl BackendError {
         match self {
             Self::Network(_) | Self::RateLimited { .. } => true,
             Self::Unlinked
+            | Self::Deprecated
             | Self::Protocol(_)
             | Self::Storage(_)
             | Self::NotFound

@@ -83,6 +83,11 @@ pub enum Profile {
 /// `app_state` key of the database's [`Profile`].
 pub const PROFILE_KEY: &str = "profile";
 
+/// `app_state` key of the owning Signal account's [`ServiceId`] (ACI).
+/// Recorded on startup and link so `faro link` refuses to mix a different
+/// Signal account into an existing `faro.db`.
+pub const ACCOUNT_ACI_KEY: &str = "account.aci";
+
 impl Profile {
     /// The database form.
     pub fn as_str(self) -> &'static str {
@@ -412,6 +417,14 @@ impl Store {
     #[cfg(feature = "sqlite")]
     pub async fn profile_of(path: &Path) -> Result<Option<Profile>> {
         db::profile_of(path).await
+    }
+
+    /// The Signal account ACI that owns the database at `path`, read without
+    /// changing anything; `None` if the file doesn't exist or has no recorded
+    /// owner yet.
+    #[cfg(feature = "sqlite")]
+    pub async fn account_aci_of(path: &Path) -> Result<Option<ServiceId>> {
+        db::account_aci_of(path).await
     }
 
     /// A throwaway SQLite database in memory, for tests.

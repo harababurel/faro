@@ -110,6 +110,8 @@ impl Tier {
 /// A line under the logo.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Note {
+    /// Fatal connection notice (unlinked, deprecated client): always shown first.
+    Alert(String),
     /// What's going on: loading, or nothing to open.
     Status(&'static str),
     /// A newer faro is out (D148).
@@ -208,6 +210,23 @@ fn notes(state: &State, geometry: &Geometry) -> Vec<Note> {
     let empty = state.listed_in(SidebarView::Chats).next().is_none()
         && state.listed_in(SidebarView::Archive).next().is_none();
     let mut notes = Vec::new();
+    match state.connection {
+        faro_core::domain::ConnectionState::Unlinked => {
+            notes.push(Note::Alert(format!(
+                "Unlinked from Signal — quit and run `{}`",
+                state.relink_command
+            )));
+            notes.push(Note::Status("Your local message history is kept"));
+        }
+        faro_core::domain::ConnectionState::Deprecated => {
+            notes.push(Note::Alert(
+                "faro is too old for Signal — please update faro".to_owned(),
+            ));
+        }
+        faro_core::domain::ConnectionState::Connecting
+        | faro_core::domain::ConnectionState::Connected
+        | faro_core::domain::ConnectionState::Disconnected => {}
+    }
     if state.is_demo() {
         notes.push(Note::Status(DEMO_STATUS));
     }
@@ -347,7 +366,7 @@ fn draw_notes(buffer: &mut Buffer, area: Rect, top: u16, notes: &[Note], theme: 
         .iter()
         .filter_map(|note| match note {
             Note::Hint(key, label) => Some((key.as_str(), *label)),
-            Note::Status(_) | Note::Update(_) => None,
+            Note::Alert(_) | Note::Status(_) | Note::Update(_) => None,
         })
         .collect();
     let keys = hints.iter().map(|(k, _)| width_of(k)).max().unwrap_or(0);
@@ -355,6 +374,19 @@ fn draw_notes(buffer: &mut Buffer, area: Rect, top: u16, notes: &[Note], theme: 
     let left = centred(area, keys + 2 + labels);
     for (y, note) in (top..).zip(notes) {
         match note {
+            Note::Alert(text) => {
+                let w = width_of(text);
+                let x = centred(area, w);
+                clear_text_halo(buffer, area, x, y, w, theme);
+                draw_text(
+                    buffer,
+                    area,
+                    x,
+                    y,
+                    text,
+                    Style::new().fg(theme.error).add_modifier(Modifier::BOLD),
+                );
+            }
             Note::Status(text) => {
                 let w = width_of(text);
                 let x = centred(area, w);

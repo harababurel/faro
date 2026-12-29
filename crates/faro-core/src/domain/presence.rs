@@ -14,4 +14,6 @@ pub enum ConnectionState {
     Disconnected,
     /// The device was removed from the account (or never linked). Needs re-linking.
     Unlinked,
+    /// Signal rejected this client version as too old. Needs updating faro.
+    Deprecated,
 }

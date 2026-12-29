@@ -314,6 +314,7 @@ mod tests {
                 themes: Vec::new(),
                 profile: Profile::Demo,
                 passphrase_verifier: None,
+                relink_command: "faro link".to_owned(),
             };
 
             let (tx, rx) = mpsc::unbounded_channel();

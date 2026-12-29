@@ -17,8 +17,9 @@ use faro_core::domain::{
 };
 use faro_core::guard::Allowlist;
 use futures::StreamExt as _;
+use presage::libsignal_service::ProfileManagerError;
 use presage::libsignal_service::content::ContentBody;
-use presage::libsignal_service::prelude::ServiceError;
+use presage::libsignal_service::prelude::{MessageSenderError, ServiceError};
 use presage::libsignal_service::protocol::{DeviceId, IdentityKeyStore as _, ProtocolAddress};
 use presage::libsignal_service::session_store::SessionStoreExt as _;
 use presage::libsignal_service::zkgroup::profiles::ProfileKey;
@@ -112,9 +113,16 @@ fn now_millis() -> u64 {
     clippy::wildcard_enum_match_arm,
     reason = "presage::Error is #[non_exhaustive]; anything else is a protocol error"
 )]
-fn backend_error(error: &presage::Error<SqliteStoreError>) -> BackendError {
+pub(crate) fn backend_error(error: &presage::Error<SqliteStoreError>) -> BackendError {
     match error {
         presage::Error::ServiceError(service) => service_error(service),
+        presage::Error::MessageSenderError(sender) => match sender.as_ref() {
+            MessageSenderError::ServiceError(service) => service_error(service),
+            _ => BackendError::Protocol(error.to_string()),
+        },
+        presage::Error::ProfileManagerError(ProfileManagerError::ServiceError(service)) => {
+            service_error(service)
+        }
         presage::Error::NotYetRegisteredError | presage::Error::RelinkNecessary => {
             BackendError::Unlinked
         }
@@ -130,20 +138,39 @@ fn backend_error(error: &presage::Error<SqliteStoreError>) -> BackendError {
     }
 }
 
+/// Format a `presage::Error` for CLI output (e.g. `faro ids`, `faro link`),
+/// surfacing WebSocket handshake status codes and unlinked/deprecated states.
+pub(crate) fn format_presage_error(error: &presage::Error<SqliteStoreError>) -> String {
+    match backend_error(error) {
+        BackendError::Unlinked => BackendError::Unlinked.to_string(),
+        BackendError::Deprecated => BackendError::Deprecated.to_string(),
+        BackendError::Network(detail) => detail,
+        BackendError::RateLimited { .. }
+        | BackendError::Protocol(_)
+        | BackendError::Storage(_)
+        | BackendError::NotFound
+        | BackendError::Unsupported(_)
+        | BackendError::NotAllowed => error.to_string(),
+    }
+}
+
 fn service_error(error: &ServiceError) -> BackendError {
     if matches!(error, ServiceError::Unauthorized) {
         BackendError::Unlinked
+    } else if matches!(error, ServiceError::DeprecatedVersion) {
+        BackendError::Deprecated
     } else if let ServiceError::RateLimitExceeded { retry_after, .. } = error {
         BackendError::RateLimited {
             retry_after: retry_after
                 .and_then(|d| u64::try_from(d.num_seconds()).ok())
                 .map(Duration::from_secs),
         }
+    } else if let ServiceError::WsError(ws) = error {
+        ws_error(ws)
     } else if matches!(
         error,
         ServiceError::Timeout { .. }
             | ServiceError::IO(_)
-            | ServiceError::WsError(_)
             | ServiceError::WsClosing { .. }
             | ServiceError::SendError { .. }
     ) {
@@ -151,6 +178,41 @@ fn service_error(error: &ServiceError) -> BackendError {
     } else {
         BackendError::Protocol(error.to_string())
     }
+}
+
+/// Classify a `reqwest-websocket` error. `reqwest_websocket::Error`'s `Display`
+/// hides its inner cause (e.g. `"websocket upgrade failed"` drops the HTTP
+/// status code, and `"reqwest error"` drops DNS/TLS errors), so inspect the
+/// typed handshake status and walk `std::error::Error::source()`.
+fn ws_error(ws: &reqwest_websocket::Error) -> BackendError {
+    if let reqwest_websocket::Error::Handshake(
+        reqwest_websocket::HandshakeError::UnexpectedStatusCode(status),
+    ) = ws
+    {
+        if *status == reqwest::StatusCode::UNAUTHORIZED {
+            return BackendError::Unlinked;
+        }
+        if *status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            return BackendError::RateLimited { retry_after: None };
+        }
+        if status.as_u16() == 499 {
+            return BackendError::Deprecated;
+        }
+    }
+    BackendError::Network(format_ws_error(ws))
+}
+
+/// Join `ws` and its `source()` chain so logs and notices show the real HTTP
+/// status code or underlying transport error.
+fn format_ws_error(ws: &reqwest_websocket::Error) -> String {
+    let mut out = format!("Websocket error: {ws}");
+    let mut current: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(ws);
+    while let Some(source) = current {
+        out.push_str(": ");
+        out.push_str(&source.to_string());
+        current = source.source();
+    }
+    out
 }
 
 impl PresageBackend {
@@ -1295,8 +1357,14 @@ struct Seen {
 
 /// Receive until the app goes away, reconnecting with backoff.
 async fn receive(backend: PresageBackend, events: mpsc::Sender<BackendEvent>) {
+    /// Require two consecutive `Unlinked` handshake rejections before stopping
+    /// permanently, hedging against a one-off server blip (~1 s delay).
+    const UNLINKED_CONFIRMATIONS: u8 = 2;
+    const MAX_RETRY_AFTER: Duration = Duration::from_secs(300);
+
     let mut seen = Seen::default();
     let mut backoff = BACKOFF.0;
+    let mut consecutive_unlinked: u8 = 0;
     loop {
         if events
             .send(BackendEvent::Connection(ConnectionState::Connecting))
@@ -1305,6 +1373,7 @@ async fn receive(backend: PresageBackend, events: mpsc::Sender<BackendEvent>) {
         {
             return;
         }
+        let mut sleep_for = None;
         let mut manager = backend.manager.clone();
         match Box::pin(manager.receive_messages()).await {
             Ok(mut stream) => {
@@ -1317,6 +1386,7 @@ async fn receive(backend: PresageBackend, events: mpsc::Sender<BackendEvent>) {
                     return;
                 }
                 backoff = BACKOFF.0;
+                consecutive_unlinked = 0;
                 while let Some(received) = stream.next().await {
                     if !on_received(&backend, &events, &mut seen, received).await {
                         return;
@@ -1328,14 +1398,35 @@ async fn receive(backend: PresageBackend, events: mpsc::Sender<BackendEvent>) {
                 let error = backend_error(&error);
                 tracing::warn!(%error, "connecting to Signal failed");
                 if error == BackendError::Unlinked {
+                    consecutive_unlinked = consecutive_unlinked.saturating_add(1);
+                    if consecutive_unlinked >= UNLINKED_CONFIRMATIONS {
+                        let _ = events
+                            .send(BackendEvent::Connection(ConnectionState::Unlinked))
+                            .await;
+                        let _ = events.send(BackendEvent::Error(error)).await;
+                        return;
+                    }
+                    tracing::warn!(
+                        "Signal rejected the connection as unlinked; retrying once to confirm"
+                    );
+                    sleep_for = Some(BACKOFF.0);
+                } else if error == BackendError::Deprecated {
                     let _ = events
-                        .send(BackendEvent::Connection(ConnectionState::Unlinked))
+                        .send(BackendEvent::Connection(ConnectionState::Deprecated))
                         .await;
                     let _ = events.send(BackendEvent::Error(error)).await;
                     return;
-                }
-                if events.send(BackendEvent::Error(error)).await.is_err() {
-                    return;
+                } else {
+                    consecutive_unlinked = 0;
+                    if let BackendError::RateLimited {
+                        retry_after: Some(delay),
+                    } = error
+                    {
+                        sleep_for = Some(delay.clamp(BACKOFF.0, MAX_RETRY_AFTER));
+                    }
+                    if events.send(BackendEvent::Error(error)).await.is_err() {
+                        return;
+                    }
                 }
             }
         }
@@ -1346,8 +1437,12 @@ async fn receive(backend: PresageBackend, events: mpsc::Sender<BackendEvent>) {
         {
             return;
         }
-        tokio::time::sleep(backoff).await;
-        backoff = (backoff * 2).min(BACKOFF.1);
+        if let Some(delay) = sleep_for {
+            tokio::time::sleep(delay).await;
+        } else {
+            tokio::time::sleep(backoff).await;
+            backoff = (backoff * 2).min(BACKOFF.1);
+        }
     }
 }
 
@@ -1691,4 +1786,91 @@ fn recheck_profile(backend: PresageBackend, events: mpsc::Sender<BackendEvent>, 
             .send(BackendEvent::ContactUpdated(backend.contact(id).await))
             .await;
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use reqwest::StatusCode;
+    use reqwest_websocket::HandshakeError;
+
+    use super::*;
+
+    fn ws_status(status: StatusCode) -> ServiceError {
+        ServiceError::from(reqwest_websocket::Error::Handshake(
+            HandshakeError::UnexpectedStatusCode(status),
+        ))
+    }
+
+    #[test]
+    fn ws_401_maps_to_unlinked() {
+        assert_eq!(
+            service_error(&ws_status(StatusCode::UNAUTHORIZED)),
+            BackendError::Unlinked
+        );
+    }
+
+    #[test]
+    fn ws_429_maps_to_rate_limited() {
+        assert_eq!(
+            service_error(&ws_status(StatusCode::TOO_MANY_REQUESTS)),
+            BackendError::RateLimited { retry_after: None }
+        );
+    }
+
+    #[test]
+    fn ws_499_and_deprecated_version_map_to_deprecated() {
+        let s499 = StatusCode::from_u16(499).unwrap();
+        assert_eq!(service_error(&ws_status(s499)), BackendError::Deprecated);
+        assert_eq!(
+            service_error(&ServiceError::DeprecatedVersion),
+            BackendError::Deprecated
+        );
+    }
+
+    #[test]
+    fn ws_403_and_502_stay_network_with_status_detail() {
+        let err_403 = service_error(&ws_status(StatusCode::FORBIDDEN));
+        let BackendError::Network(detail_403) = err_403 else {
+            panic!("expected Network for 403, got {err_403:?}");
+        };
+        assert!(detail_403.contains("403"), "got: {detail_403}");
+        assert!(
+            detail_403.contains("websocket upgrade failed"),
+            "got: {detail_403}"
+        );
+
+        let err_502 = service_error(&ws_status(StatusCode::BAD_GATEWAY));
+        let BackendError::Network(detail_502) = err_502 else {
+            panic!("expected Network for 502, got {err_502:?}");
+        };
+        assert!(detail_502.contains("502"), "got: {detail_502}");
+    }
+
+    #[test]
+    fn format_presage_error_surfaces_unlinked_deprecated_and_ws_status() {
+        let unlinked: presage::Error<SqliteStoreError> = ws_status(StatusCode::UNAUTHORIZED).into();
+        let text = format_presage_error(&unlinked);
+        assert!(text.contains("faro link"), "got: {text}");
+
+        let dep: presage::Error<SqliteStoreError> =
+            ws_status(StatusCode::from_u16(499).unwrap()).into();
+        let dep_text = format_presage_error(&dep);
+        assert!(dep_text.contains("update faro"), "got: {dep_text}");
+
+        let net: presage::Error<SqliteStoreError> =
+            ws_status(StatusCode::SERVICE_UNAVAILABLE).into();
+        let net_text = format_presage_error(&net);
+        assert!(net_text.contains("503"), "got: {net_text}");
+    }
+
+    #[test]
+    fn sender_and_profile_wrapped_service_errors_unwrap() {
+        let sender_err: presage::Error<SqliteStoreError> =
+            MessageSenderError::ServiceError(ws_status(StatusCode::UNAUTHORIZED)).into();
+        assert_eq!(backend_error(&sender_err), BackendError::Unlinked);
+
+        let profile_err: presage::Error<SqliteStoreError> =
+            ProfileManagerError::ServiceError(ServiceError::DeprecatedVersion).into();
+        assert_eq!(backend_error(&profile_err), BackendError::Deprecated);
+    }
 }

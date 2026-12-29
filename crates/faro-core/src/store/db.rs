@@ -14,8 +14,9 @@ use super::codec::{
     timestamp_to_db, verification_from_db,
 };
 use super::{
-    ConversationState, ConversationSummary, ExpiredSweep, NotifyLevel, PROFILE_KEY, Profile,
-    RecipientReceipt, Result, SearchHit, StoreError, StoreStats, StoredProfile, decide,
+    ACCOUNT_ACI_KEY, ConversationState, ConversationSummary, ExpiredSweep, NotifyLevel,
+    PROFILE_KEY, Profile, RecipientReceipt, Result, SearchHit, StoreError, StoreStats,
+    StoredProfile, decide,
 };
 use crate::backend::{BackendEvent, IdentityUpdate, MessageRequestAction};
 use crate::domain::{
@@ -1786,6 +1787,68 @@ pub(super) async fn profile_of(path: &Path) -> Result<Option<Profile>> {
         StoredProfile::Marked(text) => Profile::parse(&text),
         StoredProfile::New | StoredProfile::Unmarked { .. } => None,
     })
+}
+
+/// The Signal account ACI that owns the database at `path`, read without
+/// modifying the database. Checks `app_state['account.aci']` first, then falls
+/// back to a single distinct outgoing message sender for older databases.
+pub(super) async fn account_aci_of(path: &Path) -> Result<Option<ServiceId>> {
+    let db_path = path.to_path_buf();
+    let db_exists = tokio::task::spawn_blocking(move || crate::paths::exists(&db_path))
+        .await
+        .map_err(|e| StoreError::Io(std::io::Error::other(e)))??;
+    if !db_exists {
+        return Ok(None);
+    }
+    let mut wal = path.as_os_str().to_owned();
+    wal.push("-wal");
+    let wal = std::path::PathBuf::from(wal);
+    let wal_exists = tokio::task::spawn_blocking(move || crate::paths::exists(&wal))
+        .await
+        .map_err(|e| StoreError::Io(std::io::Error::other(e)))??;
+    let mut options = SqliteConnectOptions::new()
+        .filename(path)
+        .read_only(true)
+        .immutable(!wal_exists);
+    if let Some(pragma) = crate::vault::faro_db_pragma_for(path) {
+        options = options.pragma("key", pragma);
+    }
+    let mut conn = options.connect().await?;
+    let owner = read_account_aci(&mut conn).await;
+    conn.close().await?;
+    owner
+}
+
+async fn read_account_aci(conn: &mut SqliteConnection) -> Result<Option<ServiceId>> {
+    let tables: Vec<(String,)> =
+        sqlx::query_as("SELECT name FROM sqlite_master WHERE type = 'table'")
+            .fetch_all(&mut *conn)
+            .await?;
+    if tables.iter().any(|(name,)| name == "app_state") {
+        let stored: Option<(String,)> =
+            sqlx::query_as("SELECT value FROM app_state WHERE key = ?1")
+                .bind(ACCOUNT_ACI_KEY)
+                .fetch_optional(&mut *conn)
+                .await?;
+        if let Some((text,)) = stored
+            && let Ok(id) = text.parse::<ServiceId>()
+        {
+            return Ok(Some(id));
+        }
+    }
+    if tables.iter().any(|(name,)| name == "messages") {
+        let senders: Vec<(String,)> = sqlx::query_as(
+            "SELECT DISTINCT sender FROM messages WHERE direction = 'outgoing' LIMIT 2",
+        )
+        .fetch_all(&mut *conn)
+        .await?;
+        if let [(only,)] = senders.as_slice()
+            && let Ok(id) = only.parse::<ServiceId>()
+        {
+            return Ok(Some(id));
+        }
+    }
+    Ok(None)
 }
 
 /// Make sure a `recipients` row exists (names unknown until a contact update).
