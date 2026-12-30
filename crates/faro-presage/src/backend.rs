@@ -189,7 +189,10 @@ fn ws_error(ws: &reqwest_websocket::Error) -> BackendError {
         reqwest_websocket::HandshakeError::UnexpectedStatusCode(status),
     ) = ws
     {
-        if *status == reqwest::StatusCode::UNAUTHORIZED {
+        if matches!(
+            *status,
+            reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN
+        ) {
             return BackendError::Unlinked;
         }
         if *status == reqwest::StatusCode::TOO_MANY_REQUESTS {
@@ -1802,9 +1805,13 @@ mod tests {
     }
 
     #[test]
-    fn ws_401_maps_to_unlinked() {
+    fn ws_401_and_403_map_to_unlinked() {
         assert_eq!(
             service_error(&ws_status(StatusCode::UNAUTHORIZED)),
+            BackendError::Unlinked
+        );
+        assert_eq!(
+            service_error(&ws_status(StatusCode::FORBIDDEN)),
             BackendError::Unlinked
         );
     }
@@ -1828,22 +1835,16 @@ mod tests {
     }
 
     #[test]
-    fn ws_403_and_502_stay_network_with_status_detail() {
-        let err_403 = service_error(&ws_status(StatusCode::FORBIDDEN));
-        let BackendError::Network(detail_403) = err_403 else {
-            panic!("expected Network for 403, got {err_403:?}");
-        };
-        assert!(detail_403.contains("403"), "got: {detail_403}");
-        assert!(
-            detail_403.contains("websocket upgrade failed"),
-            "got: {detail_403}"
-        );
-
+    fn ws_502_stays_network_with_status_detail() {
         let err_502 = service_error(&ws_status(StatusCode::BAD_GATEWAY));
         let BackendError::Network(detail_502) = err_502 else {
             panic!("expected Network for 502, got {err_502:?}");
         };
         assert!(detail_502.contains("502"), "got: {detail_502}");
+        assert!(
+            detail_502.contains("websocket upgrade failed"),
+            "got: {detail_502}"
+        );
     }
 
     #[test]
