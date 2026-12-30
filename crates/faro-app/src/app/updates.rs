@@ -231,6 +231,15 @@ const fn ver(major: u64, minor: u64, patch: u64) -> Version {
 /// palette (`Ctrl+P › Commands › Release notes`).
 pub const BUNDLED_RELEASES: &[BundledRelease] = &[
     BundledRelease {
+        version: ver(0, 2, 5),
+        date: "2026-12-30",
+        entries: &[NoteEntry {
+            summary: "Treat Signal WebSocket HTTP 403 as unlinked (fixes auto-relink)",
+            detail: "faro link",
+            topic: ChangeTopic::General,
+        }],
+    },
+    BundledRelease {
         version: ver(0, 2, 4),
         date: "2026-12-29",
         entries: &[
